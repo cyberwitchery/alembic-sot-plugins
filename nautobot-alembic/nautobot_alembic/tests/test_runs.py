@@ -291,7 +291,13 @@ class AbandonTests(RunTestCase):
     def test_a_run_a_job_works_on_moves_where_its_failure_would(self):
         for status in sorted(ABANDONABLE):
             with self.subTest(status=status.value):
-                run = Run.objects.create(flow=self.flow, status=status.value)
+                flow = Flow.objects.create(
+                    name=status.value,
+                    git_repository=self.repository,
+                    inventory="inventory.yaml",
+                    target=self.target,
+                )
+                run = Run.objects.create(flow=flow, status=status.value)
                 run = actions.abandon(run, self.admin)
                 self.assertEqual(run.status, failure_status(status).value)
                 self.assertIn("Abandoned by admin", run.error)
