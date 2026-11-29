@@ -262,7 +262,11 @@ class RunUIViewSet(
     @action(detail=True, methods=["post"], url_path="abandon", custom_view_base_action="view")
     def abandon(self, request, pk):
         run = self._run(request, pk)
-        return _perform(request, run, actions.abandon, run, request.user, success="Abandoned.")
+        # the status the page showed: a run that has moved on since is left alone.
+        expected = request.POST.get("status") or None
+        return _perform(
+            request, run, actions.abandon, run, request.user, expected, success="Abandoned."
+        )
 
     @action(
         detail=True,

@@ -65,6 +65,18 @@ ABANDONABLE = frozenset(
 )
 
 
+def abandon_refusal(current: RunStatus | str, expected: str | None = None) -> str | None:
+    """why a run in `current` cannot be abandoned, or None if it can. `expected`
+    is the status the caller saw: a run that has moved on since, such as a queued
+    apply that started meanwhile, is refused."""
+    current = RunStatus(current)
+    if expected is not None and current != expected:
+        return f"This run is {current.value} now, not {expected}, so it was not abandoned."
+    if current not in ABANDONABLE:
+        return "Only a pending, planning, approved or applying run can be abandoned."
+    return None
+
+
 def failure_status(current: RunStatus | str) -> RunStatus | None:
     """where a run goes when its job fails: a failed plan is over, a failed apply
     can be resumed, and a run no job was working on stays as it is."""

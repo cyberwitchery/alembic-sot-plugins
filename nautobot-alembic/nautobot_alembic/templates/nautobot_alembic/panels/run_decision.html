@@ -48,8 +48,9 @@
 {% endif %}
 {% if can_abandon %}
   <form action="{% url 'plugins:nautobot_alembic:run_abandon' pk=object.pk %}" method="post" class="mt-3"
-        onsubmit="if (!confirm('Abandon this run? Only do this if its job is gone: an apply that is still running would race a resumed one.')) return false; clearTimeout(window.alembicReload);">
+        onsubmit="if (!confirm('Abandon this run? Only do this if its job is gone: an apply that is still running would race a resumed one, and its target would be free for the runs of other flows.')) return false; clearTimeout(window.alembicReload);">
     {% csrf_token %}
+    <input type="hidden" name="status" value="{{ object.status }}">
     <button type="submit" class="btn btn-outline-danger">Abandon</button>
   </form>
 {% endif %}

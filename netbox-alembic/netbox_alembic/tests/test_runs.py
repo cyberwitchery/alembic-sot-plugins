@@ -443,6 +443,18 @@ class AbandonTests(RunTestCase):
                 self.assertEqual(run.status, status.value)
                 run.delete()
 
+    def test_a_run_that_moved_on_is_left_as_it_is(self):
+        # the page showed an approved run; its queued apply started meanwhile.
+        run = self.approve(self.plan())
+        hosting.start_apply(run)
+        with self.assertRaises(ValidationError):
+            actions.abandon(run, self.admin, "approved")
+        run.refresh_from_db()
+        self.assertEqual(run.status, "applying")
+        self.assertEqual(run.error, "")
+        run = actions.abandon(run, self.admin, "applying")
+        self.assertEqual(run.status, "apply_failed")
+
     def test_an_abandoned_apply_resumes(self):
         run = self.approve(self.plan())
         hosting.start_apply(run)

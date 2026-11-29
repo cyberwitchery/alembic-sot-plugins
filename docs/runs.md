@@ -45,7 +45,9 @@ default), someone other than the requester decides a run.
   it. that moves the run where a failure of its job would have: `failed`, or
   `apply_failed` for an apply, which resume starts again. abandon only a run
   whose job is gone: an apply that is still running would race the resumed
-  one.
+  one, and its target is free for other flows' runs while it runs. the run
+  page sends the status it showed, and a run that has moved on since (a queued
+  apply that started while the confirm was open) is left as it is.
 
 a drift run (`alembic plan --report`) records how the target differs from the
 inventory and never goes to approval.
@@ -65,7 +67,10 @@ both hosts serve the same endpoints under `/api/plugins/alembic/`:
 - `POST runs/<id>/resume/`: start an approved run whose target was busy, or
   resume a failed apply. needs `approve` on runs.
 - `POST runs/<id>/abandon/`: give up on a pending, planning, approved or
-  applying run whose job is gone. superusers only.
+  applying run whose job is gone. superusers only. with
+  `{"status": "approved"}`, only a run still in that status; one that has
+  moved on answers `409` and is left as it is. without `status`, the run is
+  abandoned in whichever of those statuses it has when the request arrives.
 - `GET runs/<id>/plan/`: the plan exactly as alembic wrote it.
 
 an action that is not allowed answers `403`; one the run's state does not allow

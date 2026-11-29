@@ -1,3 +1,5 @@
+from functools import partial
+
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse
@@ -87,8 +89,10 @@ class RunViewSet(NetBoxReadOnlyModelViewSet):
 
     @action(detail=True, methods=["post"], permission_classes=[ActionPermissions])
     def abandon(self, request, pk):
-        """give up on a run whose job is gone. superusers only."""
-        return self._decide(request, pk, actions.abandon)
+        """give up on a run whose job is gone. superusers only. with
+        `{"status": "<status>"}`, only a run still in that status."""
+        expected = request.data.get("status") or None
+        return self._decide(request, pk, partial(actions.abandon, expected=expected))
 
     @action(detail=True, methods=["get"], url_path="plan")
     def plan_file(self, request, pk):

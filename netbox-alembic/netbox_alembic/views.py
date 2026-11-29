@@ -319,7 +319,8 @@ class RunAbandonView(RunActionView):
     message = _("Abandoned")
 
     def perform(self, run, user):
-        return actions.abandon(run, user)
+        # the status the page showed: a run that has moved on since is left alone.
+        return actions.abandon(run, user, self.request.POST.get("status") or None)
 
 
 @register_model_view(Run, "plan_json", path="plan.json")

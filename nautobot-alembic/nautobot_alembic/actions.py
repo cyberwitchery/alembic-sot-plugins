@@ -103,10 +103,11 @@ def resume(run, user):
     return run
 
 
-def abandon(run, user):
+def abandon(run, user, expected=None):
     """give up on a run whose job is gone, so its flow can run again. an apply
-    becomes a failed apply, which resume starts again."""
-    return hosting.abandon(run, user)
+    becomes a failed apply, which resume starts again. with `expected`, the
+    status the caller saw, a run that has moved on since is left as it is."""
+    return hosting.abandon(run, user, expected)
 
 
 def _approvers(approval_workflow):

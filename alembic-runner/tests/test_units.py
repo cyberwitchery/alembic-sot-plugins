@@ -30,6 +30,7 @@ from alembic_runner import (
     token_env,
 )
 from alembic_runner.review import deferred
+from alembic_runner.status import abandon_refusal
 
 
 def plan_bytes(ops, schema_preview=None):
@@ -99,6 +100,20 @@ class StatusTests(unittest.TestCase):
         for status in ABANDONABLE:
             self.assertIn(status, ACTIVE)
             self.assertNotIn(failure_status(status), ACTIVE)
+
+    def test_abandon_refuses_a_run_that_moved_on(self):
+        for status in RunStatus:
+            with self.subTest(status=status.value):
+                abandonable = status in ABANDONABLE
+                self.assertEqual(abandon_refusal(status) is None, abandonable)
+                self.assertEqual(abandon_refusal(status, status.value) is None, abandonable)
+        # the page showed a queued apply; its job started it while the confirm was open.
+        self.assertEqual(
+            abandon_refusal("applying", "approved"),
+            "This run is applying now, not approved, so it was not abandoned.",
+        )
+        self.assertIsNotNone(abandon_refusal("failed", "approved"))
+        self.assertIsNotNone(abandon_refusal("planning", "bogus"))
 
     def test_an_approved_run_with_a_reason_waits_to_be_started(self):
         self.assertTrue(deferred("approved", "Another run is applying to t; try again later."))

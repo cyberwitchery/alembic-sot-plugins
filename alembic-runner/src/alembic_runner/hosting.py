@@ -20,10 +20,10 @@ from django.utils import timezone
 from .pipeline import Outcome, RunFailed, approved_plan
 from .plan import Plan
 from .status import (
-    ABANDONABLE,
     STARTABLE,
     RunStatus,
     TransitionError,
+    abandon_refusal,
     check_transition,
     failure_status,
 )
@@ -147,18 +147,19 @@ def check_resumable(run, user) -> None:
         raise ActionError("Only an approved run or a failed apply can be started.")
 
 
-def abandon(run, user):
+def abandon(run, user, expected: str | None = None):
     """move a run whose job is gone to where that job's failure would have: a
     plan to failed, an apply to apply_failed, which resume starts again. only a
-    superuser may, since an apply still running would race the resumed one."""
+    superuser may, since an apply still running would race the resumed one.
+    with `expected`, the status the caller saw, a run no longer in it is left as
+    it is; without it, the run is abandoned in whatever status it has."""
     if not (user.is_active and user.is_superuser):
         raise PermissionDenied("Only a superuser may abandon a run.")
     with transaction.atomic():
         run = locked(run)
-        if run.status not in ABANDONABLE:
-            raise ActionError(
-                "Only a pending, planning, approved or applying run can be abandoned."
-            )
+        reason = abandon_refusal(run.status, expected)
+        if reason:
+            raise ActionError(reason)
         new = failure_status(run.status)
         fields: dict[str, Any] = {"error": f"Abandoned by {user}, who took its job to be gone."}
         if new is RunStatus.FAILED:

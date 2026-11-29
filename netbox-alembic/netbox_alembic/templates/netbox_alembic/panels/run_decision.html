@@ -49,10 +49,11 @@
       <div class="alert alert-danger mt-3 mb-0"><pre class="mb-0">{{ object.error }}</pre></div>
     {% endif %}
     {% if can_abandon %}
-      {% trans "Abandon this run? Only do this if its job is gone: an apply that is still running would race a resumed one." as abandon_warning %}
+      {% trans "Abandon this run? Only do this if its job is gone: an apply that is still running would race a resumed one, and its target would be free for the runs of other flows." as abandon_warning %}
       <form action="{% url 'plugins:netbox_alembic:run_abandon' pk=object.pk %}" method="post" class="mt-3"
             onsubmit="if (!confirm('{{ abandon_warning|escapejs }}')) return false; clearTimeout(window.alembicReload);">
         {% csrf_token %}
+        <input type="hidden" name="status" value="{{ object.status }}">
         <button type="submit" class="btn btn-outline-danger">{% trans "Abandon" %}</button>
       </form>
     {% endif %}
