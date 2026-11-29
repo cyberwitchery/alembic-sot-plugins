@@ -123,6 +123,16 @@ class PageTests(ViewTestCase):
         self.assertNotIn("Start apply", page)
         self.assertNotIn("This page reloads", page)
 
+    def test_abandon_is_offered_only_to_a_superuser(self):
+        run = self.waiting_run()
+        url = reverse("plugins:netbox_alembic:run_abandon", args=[run.pk])
+        admin = self.client_for(User.objects.create_user("abandon-admin", is_superuser=True))
+        self.assertNotIn(url, admin.get(run.get_absolute_url()).content.decode())
+        Run.objects.filter(pk=run.pk).update(status="applying")
+        self.assertIn(url, admin.get(run.get_absolute_url()).content.decode())
+        page = self.client_for(self.approver).get(run.get_absolute_url()).content.decode()
+        self.assertNotIn(url, page)
+
     def test_plan_download_is_the_stored_bytes(self):
         run = self.waiting_run()
         url = reverse("plugins:netbox_alembic:run_plan_json", args=[run.pk])
@@ -156,6 +166,17 @@ class UiActionTests(ViewTestCase):
         self.assertEqual(run.status, "approved")
         self.assertEqual(self.enqueued, ["ApplyRunJob"])
 
+    def test_a_superuser_abandons(self):
+        run = self.waiting_run()
+        Run.objects.filter(pk=run.pk).update(status="planning")
+        url = reverse("plugins:netbox_alembic:run_abandon", args=[run.pk])
+        self.client_for(self.approver).post(url)
+        run.refresh_from_db()
+        self.assertEqual(run.status, "planning")
+        self.client_for(User.objects.create_user("abandon-admin", is_superuser=True)).post(url)
+        run.refresh_from_db()
+        self.assertEqual(run.status, "failed")
+
 
 class ApiTests(ViewTestCase):
     def test_plan(self):
@@ -179,6 +200,17 @@ class ApiTests(ViewTestCase):
         self.assertEqual(self.api_for(self.viewer).post(f"{base}/reject/").status_code, 403)
         self.assertEqual(self.api_for(self.approver).post(f"{base}/approve/").status_code, 202)
         self.assertEqual(self.api_for(self.approver).post(f"{base}/reject/").status_code, 409)
+
+    def test_abandon(self):
+        run = self.waiting_run()
+        url = f"/api/plugins/alembic/runs/{run.pk}/abandon/"
+        admin = self.api_for(User.objects.create_user("abandon-admin", is_superuser=True))
+        self.assertEqual(admin.post(url).status_code, 409)
+        Run.objects.filter(pk=run.pk).update(status="applying")
+        self.assertEqual(self.api_for(self.approver).post(url).status_code, 403)
+        response = admin.post(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"]["value"], "apply_failed")
 
     def test_plan_file(self):
         run = self.waiting_run()

@@ -6,13 +6,16 @@ from types import SimpleNamespace
 from unittest import mock
 
 from alembic_runner import (
+    ABANDONABLE,
     ApplyOutcome,
     ApplyReport,
     Completed,
     InventoryOutcome,
     Plan,
     PlanOutcome,
+    RunStatus,
     Workspace,
+    failure_status,
     hosting,
 )
 from core.models import DataFile, DataSource
@@ -390,6 +393,64 @@ class ApplyTests(RunTestCase):
         locks = [i for i, q in enumerate(sql) if "_backend" in q and "FOR UPDATE" in q]
         checks = [i for i, q in enumerate(sql) if q.startswith("SELECT 1") and "'applying'" in q]
         self.assertTrue(locks and checks and locks[0] < checks[0], sql)
+
+
+class AbandonTests(RunTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.admin = User.objects.create_user(username="admin", is_superuser=True)
+
+    def test_a_run_a_job_works_on_moves_where_its_failure_would(self):
+        for status in sorted(ABANDONABLE):
+            with self.subTest(status=status.value):
+                run = Run.objects.create(flow=self.flow, status=status.value)
+                run = actions.abandon(run, self.admin)
+                self.assertEqual(run.status, failure_status(status).value)
+                self.assertIn("Abandoned by admin", run.error)
+                self.assertEqual(run.finished_at is not None, run.status == "failed")
+
+    def test_abandoning_frees_the_flow(self):
+        run = self.request()
+        with self.assertRaises(ValidationError):
+            self.request()
+        actions.abandon(run, self.admin)
+        self.assertEqual(self.request().status, "pending")
+
+    def test_only_a_superuser_abandons(self):
+        run = self.request()
+        for user in (self.requester, self.approver, self.bystander):
+            with self.assertRaises(PermissionDenied):
+                actions.abandon(run, user)
+        run.refresh_from_db()
+        self.assertEqual(run.status, "pending")
+
+    def test_a_run_no_job_works_on_is_refused(self):
+        for status in RunStatus:
+            if status in ABANDONABLE:
+                continue
+            with self.subTest(status=status.value):
+                run = Run.objects.create(flow=self.flow, status=status.value)
+                with self.assertRaises(ValidationError):
+                    actions.abandon(run, self.admin)
+                run.refresh_from_db()
+                self.assertEqual(run.status, status.value)
+                run.delete()
+
+    def test_an_abandoned_apply_resumes(self):
+        run = self.approve(self.plan())
+        hosting.start_apply(run)
+        run = actions.abandon(run, self.admin)
+        self.assertEqual(run.status, "apply_failed")
+        self.enqueued.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            actions.resume(run, self.approver)
+        self.assertEqual(self.enqueued, [("ApplyRunJob", run.pk)])
+        runner = FakeRunner()
+        run = self.apply(run, runner)
+        self.assertEqual(run.status, "applied")
+        self.assertEqual(runner.calls, ["apply"])
+        self.assertEqual(run.error, "")
 
 
 @override_settings(PLUGINS_CONFIG=PLUGIN_SETTINGS)

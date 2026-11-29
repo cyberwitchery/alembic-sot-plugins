@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from alembic_runner import (
+    ABANDONABLE,
     ACTIVE,
     BUILTIN_KINDS,
     CONFIG_KEYS,
@@ -91,6 +92,13 @@ class StatusTests(unittest.TestCase):
             STARTABLE, {s for s, moves in TRANSITIONS.items() if RunStatus.APPLYING in moves}
         )
         self.assertIn("approved", STARTABLE)
+
+    def test_abandoning_a_run_a_job_works_on_frees_its_flow(self):
+        self.assertEqual(ABANDONABLE, {s for s in RunStatus if failure_status(s) is not None})
+        self.assertNotIn("awaiting_approval", ABANDONABLE)
+        for status in ABANDONABLE:
+            self.assertIn(status, ACTIVE)
+            self.assertNotIn(failure_status(status), ACTIVE)
 
     def test_an_approved_run_with_a_reason_waits_to_be_started(self):
         self.assertTrue(deferred("approved", "Another run is applying to t; try again later."))

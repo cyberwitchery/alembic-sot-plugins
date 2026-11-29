@@ -23,6 +23,7 @@ from .runner import (
     RunnerError,
 )
 from .status import (
+    ABANDONABLE,
     ACTIVE,
     STARTABLE,
     TRANSITIONS,
@@ -36,6 +37,7 @@ from .workspace import Workspace, WorkspaceError
 __version__ = "0.3.0"
 
 __all__ = [
+    "ABANDONABLE",
     "ACTIVE",
     "BUILTIN_KINDS",
     "CONFIG_KEYS",

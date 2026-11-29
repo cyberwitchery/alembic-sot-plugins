@@ -9,7 +9,16 @@ from .settings import setting
 
 QUEUE = "netbox_alembic.alembic"
 
-__all__ = ["ActionError", "approve", "move", "refusal", "reject", "request_run", "resume"]
+__all__ = [
+    "ActionError",
+    "abandon",
+    "approve",
+    "move",
+    "refusal",
+    "reject",
+    "request_run",
+    "resume",
+]
 
 
 def refusal(run, user):
@@ -63,3 +72,9 @@ def resume(run, user):
             lambda: ApplyRunJob.enqueue(instance=run, user=user, queue_name=QUEUE)
         )
     return run
+
+
+def abandon(run, user):
+    """give up on a run whose job is gone, so its flow can run again. an apply
+    becomes a failed apply, which resume starts again."""
+    return hosting.abandon(run, user)

@@ -1,4 +1,4 @@
-from alembic_runner import RunStatus
+from alembic_runner import ABANDONABLE, RunStatus
 from alembic_runner.review import (
     BUSY,
     PLAN_AGAIN,
@@ -234,7 +234,14 @@ class RunView(generic.ObjectView):
         right_panels=[
             TemplatedPanel(
                 "netbox_alembic/panels/run_decision.html",
-                keys=("can_decide", "decide_reason", "can_resume", "can_plan_again", "busy"),
+                keys=(
+                    "can_decide",
+                    "decide_reason",
+                    "can_resume",
+                    "can_plan_again",
+                    "can_abandon",
+                    "busy",
+                ),
                 title=_("Decision"),
             ),
             TemplatedPanel("netbox_alembic/panels/run_summary.html", title=_("Summary")),
@@ -272,6 +279,7 @@ class RunView(generic.ObjectView):
             and user.has_perm("netbox_alembic.add_run"),
             "can_resume": (instance.status == RunStatus.APPLY_FAILED.value or held)
             and user.has_perm("netbox_alembic.approve_run", instance),
+            "can_abandon": instance.status in ABANDONABLE and user.is_superuser,
         }
 
 
@@ -304,6 +312,14 @@ class RunResumeView(RunActionView):
 
     def perform(self, run, user):
         return actions.resume(run, user)
+
+
+@register_model_view(Run, "abandon")
+class RunAbandonView(RunActionView):
+    message = _("Abandoned")
+
+    def perform(self, run, user):
+        return actions.abandon(run, user)
 
 
 @register_model_view(Run, "plan_json", path="plan.json")

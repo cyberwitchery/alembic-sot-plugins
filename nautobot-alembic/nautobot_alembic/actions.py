@@ -11,6 +11,7 @@ from .settings import setting
 
 __all__ = [
     "ActionError",
+    "abandon",
     "approve",
     "move",
     "refusal",
@@ -100,6 +101,12 @@ def resume(run, user):
         hosting.check_resumable(run, user)
         transaction.on_commit(lambda: enqueue("ApplyRun", run, user))
     return run
+
+
+def abandon(run, user):
+    """give up on a run whose job is gone, so its flow can run again. an apply
+    becomes a failed apply, which resume starts again."""
+    return hosting.abandon(run, user)
 
 
 def _approvers(approval_workflow):

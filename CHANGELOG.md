@@ -17,6 +17,7 @@
 - nautobot: a partial api update of a backend, such as a `PATCH` of its description, no longer fails validation
 - a backend of a plugin named `external` that sets config, or on nautobot a secrets group, is refused when saved, as for any other plugin. both used to be accepted and then ignored by every run. `alembic-runner` drops the leftover `external` kind and `Backend.command`, and exports `BUILTIN_KINDS` in place of `KINDS`
 - `alembic-runner` no longer has `TERMINAL`, `Plan.has_deletes` or `ApplyReport.resumed_count`
+- a superuser can abandon a pending, planning, approved or applying run whose job is gone (a killed worker, a job that was never queued), from the run page or with `POST runs/<id>/abandon/`. the run moves where a failure of its job would have: `failed`, or `apply_failed` for an apply, which resume starts again. such a run used to hold its flow until someone edited the database. `alembic-runner` adds `ABANDONABLE` and `hosting.abandon` (#10)
 
 ## [0.3.0] - 2026-10-26
 

@@ -1,4 +1,4 @@
-from alembic_runner import RunStatus
+from alembic_runner import ABANDONABLE, RunStatus
 from alembic_runner.review import (
     BUSY,
     PLAN_AGAIN,
@@ -229,6 +229,7 @@ class RunUIViewSet(
                 and user.has_perm("nautobot_alembic.approve_run", instance),
                 "can_plan_again": instance.status in PLAN_AGAIN
                 and user.has_perm("nautobot_alembic.add_run"),
+                "can_abandon": instance.status in ABANDONABLE and user.is_superuser,
                 "busy": instance.status in BUSY and not held,
                 "show_output": instance.status
                 in (RunStatus.FAILED.value, RunStatus.STALE.value, RunStatus.APPLY_FAILED.value),
@@ -257,6 +258,11 @@ class RunUIViewSet(
     def resume(self, request, pk):
         run = self._run(request, pk)
         return _perform(request, run, actions.resume, run, request.user, success="Resume queued.")
+
+    @action(detail=True, methods=["post"], url_path="abandon", custom_view_base_action="view")
+    def abandon(self, request, pk):
+        run = self._run(request, pk)
+        return _perform(request, run, actions.abandon, run, request.user, success="Abandoned.")
 
     @action(
         detail=True,

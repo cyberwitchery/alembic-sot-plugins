@@ -85,6 +85,11 @@ class RunViewSet(NetBoxReadOnlyModelViewSet):
     def resume(self, request, pk):
         return self._decide(request, pk, actions.resume, status.HTTP_202_ACCEPTED)
 
+    @action(detail=True, methods=["post"], permission_classes=[ActionPermissions])
+    def abandon(self, request, pk):
+        """give up on a run whose job is gone. superusers only."""
+        return self._decide(request, pk, actions.abandon)
+
     @action(detail=True, methods=["get"], url_path="plan")
     def plan_file(self, request, pk):
         """the plan exactly as alembic wrote it."""

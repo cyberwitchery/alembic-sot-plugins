@@ -58,6 +58,12 @@ ACTIVE = frozenset(
 # an apply job starts from these: an approval, or a failed apply it resumes.
 STARTABLE = frozenset({RunStatus.APPROVED, RunStatus.APPLY_FAILED})
 
+# a job works on a run in these. an admin abandons one whose job is gone, which
+# moves it where a failure of that job would have.
+ABANDONABLE = frozenset(
+    {RunStatus.PENDING, RunStatus.PLANNING, RunStatus.APPROVED, RunStatus.APPLYING}
+)
+
 
 def failure_status(current: RunStatus | str) -> RunStatus | None:
     """where a run goes when its job fails: a failed plan is over, a failed apply
