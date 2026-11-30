@@ -1,5 +1,7 @@
 import json
 import tempfile
+import uuid
+from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,17 +17,20 @@ from alembic_runner import (
     Workspace,
     hosting,
 )
-from core.models import DataFile, DataSource
+from core.events import JOB_COMPLETED
+from core.models import DataFile, DataSource, Job, ObjectType
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from extras.choices import EventRuleActionChoices
+from extras.models import EventRule, Webhook
 from users.models import ObjectPermission, User
 
 from netbox_alembic import AlembicConfig, actions, settings
-from netbox_alembic.jobs import ApplyRunJob, PlanRunJob
+from netbox_alembic.jobs import ApplyRunJob, PlanRunJob, ReconcileRunsJob
 from netbox_alembic.models import Backend, Flow, Run
 
 # an alembic plugins directory, as an admin would install it. one plugin has the
@@ -109,6 +114,18 @@ class FakeRunner:
 
 def job_for(run):
     return SimpleNamespace(object_id=run.pk, log=lambda record: None)
+
+
+def record_job(run, status, name="alembic plan"):
+    """a job netbox recorded for `run`, in `status`."""
+    return Job.objects.create(
+        object_type=ObjectType.objects.get_for_model(Run),
+        object_id=run.pk,
+        name=name,
+        status=status,
+        job_id=uuid.uuid4(),
+        queue_name=actions.QUEUE,
+    )
 
 
 @override_settings(PLUGINS_CONFIG=PLUGIN_SETTINGS)
@@ -507,3 +524,229 @@ class FlowValidationTests(TestCase):
         self.assertIn("no_adopt", caught.exception.message_dict)
         flow.no_adopt = False
         flow.full_clean()
+
+
+class ReconcileTests(RunTestCase):
+    def test_a_run_whose_job_is_queued_or_running_stays(self):
+        run = self.request()
+        for status in ("pending", "scheduled", "running"):
+            job = record_job(run, status)
+            with self.subTest(job=status):
+                self.assertFalse(actions.reconcile(run))
+                self.assertEqual(run.status, "pending")
+            job.delete()
+
+    def test_a_run_whose_job_ended_fails_and_frees_its_flow(self):
+        run = self.request()
+        record_job(run, "completed")
+        self.assertTrue(actions.reconcile(run))
+        self.assertEqual(run.status, "failed")
+        self.assertEqual(run.error, "Its job ended while the run was still pending.")
+        self.assertIsNotNone(run.finished_at)
+        self.assertEqual(self.request().status, "pending")
+
+    def test_a_run_without_a_job_fails(self):
+        run = self.request()
+        self.assertTrue(actions.reconcile(run))
+        self.assertEqual(run.status, "failed")
+        self.assertEqual(run.error, "Its job is gone; the run was still pending.")
+
+    def test_an_applying_run_whose_job_failed_can_be_resumed(self):
+        run = self.approve(self.plan())
+        job = record_job(run, "running", "alembic apply")
+        hosting.start_apply(run)
+        self.assertFalse(actions.reconcile(run))
+        job.status = "errored"
+        job.save()
+        self.assertTrue(actions.reconcile(run))
+        self.assertEqual(run.status, "apply_failed")
+        self.assertEqual(run.error, "Its job failed while the run was still applying.")
+        self.assertIsNone(run.finished_at)
+        self.enqueued.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            actions.resume(run, self.approver)
+        self.assertEqual(self.enqueued, [("ApplyRunJob", run.pk)])
+
+    def test_a_plan_job_that_handed_the_run_on_does_not_end_it(self):
+        run = self.plan()
+        record_job(run, "completed")
+        run = self.approve(run)
+        record_job(run, "pending", "alembic apply")
+        self.assertFalse(actions.reconcile(run))
+        self.assertEqual(run.status, "approved")
+
+    def test_an_approved_run_waiting_for_its_target_stays(self):
+        run = self.approve(self.plan())
+        record_job(run, "completed", "alembic apply")
+        hosting.defer(run, "Another run is applying to netbox; try again later.")
+        run.refresh_from_db()
+        self.assertFalse(actions.reconcile(run))
+        self.assertEqual(run.status, "approved")
+
+    def test_a_settled_run_is_left_alone(self):
+        run = self.plan()
+        self.assertFalse(actions.reconcile(run))
+        self.assertEqual(run.status, "awaiting_approval")
+
+    def test_resume_refuses_a_run_whose_job_is_queued_or_running(self):
+        run = self.approve(self.plan())
+        hosting.start_apply(run)
+        hosting.fail(run, "boom")
+        for status in ("pending", "running"):
+            job = record_job(run, status, "alembic apply")
+            with self.subTest(job=status), self.assertRaises(ValidationError):
+                actions.resume(run, self.approver)
+            job.delete()
+
+    def test_the_sweeper_ends_the_runs_whose_job_is_gone(self):
+        stuck = self.request()
+        other = Flow.objects.create(
+            name="other",
+            data_source=self.source,
+            root="inv",
+            inventory="inventory.yaml",
+            target=self.target,
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            queued = actions.request_run(other, self.requester)
+        record_job(queued, "pending")
+        ReconcileRunsJob(SimpleNamespace(log=lambda record: None)).run()
+        stuck.refresh_from_db()
+        queued.refresh_from_db()
+        self.assertEqual(stuck.status, "failed")
+        self.assertEqual(queued.status, "pending")
+
+
+class FlakyQueue:
+    """an rq queue that refuses the first `refusals` jobs handed to it and takes
+    the rest."""
+
+    def __init__(self, refusals=1):
+        self.refusals, self.taken = refusals, []
+
+    def enqueue(self, func, **kwargs):
+        if self.refusals:
+            self.refusals -= 1
+            raise ConnectionError("redis is down")
+        self.taken.append(kwargs["job"])
+
+
+REFUSED = "Its job could not be queued: ConnectionError: redis is down"
+
+
+@override_settings(PLUGINS_CONFIG=PLUGIN_SETTINGS)
+class HandOffTests(TransactionTestCase):
+    """the hand-off to rq happens on commit, so these commit for real. they go
+    through netbox's own enqueue, which records the job before the hand-off, and
+    replace only the rq queue."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="requester")
+        source = DataSource.objects.create(name="s", type="local", source_url="file:///tmp")
+        target = Backend.objects.create(name="t", kind="netbox", config={"url": "http://x"})
+        self.flow = Flow.objects.create(
+            name="f", data_source=source, inventory="inventory.yaml", target=target
+        )
+
+    def test_a_job_rq_refused_fails_its_run(self):
+        with (
+            mock.patch("django_rq.get_queue", return_value=FlakyQueue()),
+            self.assertRaises(ValidationError) as caught,
+        ):
+            actions.request_run(self.flow, self.user)
+        run = Run.objects.get(flow=self.flow)
+        self.assertEqual(run.status, "failed")
+        self.assertEqual(run.error, REFUSED)
+        self.assertEqual(caught.exception.messages, [REFUSED])
+        job = run.jobs.get()
+        self.assertEqual((job.status, job.error), ("errored", REFUSED))
+
+    def test_a_resume_rq_refused_leaves_the_run_resumable(self):
+        approver = User.objects.create_user(username="approver", is_superuser=True)
+        run = Run.objects.create(flow=self.flow, kind="plan", status="apply_failed")
+        queue = FlakyQueue()
+        with mock.patch("django_rq.get_queue", return_value=queue):
+            with self.assertRaises(ValidationError) as caught:
+                actions.resume(run, approver)
+            self.assertEqual(caught.exception.messages, [REFUSED])
+            run.refresh_from_db()
+            self.assertEqual(run.status, "apply_failed")
+            job = run.jobs.get()
+            self.assertEqual((job.status, job.error), ("errored", REFUSED))
+            actions.resume(run, approver)
+        jobs = list(run.jobs.order_by("pk"))
+        self.assertEqual([j.status for j in jobs], ["errored", "pending"])
+        self.assertEqual(queue.taken, [jobs[1]])
+        self.assertEqual(Run.objects.get(pk=run.pk).status, "apply_failed")
+
+    @contextmanager
+    def redis_down_once(self):
+        """redis refuses the first job, for the app's queue and for webhooks.
+        netbox 4.6's `extras.events` queues webhooks with its own `get_queue`;
+        4.7.1's has none."""
+        queue = FlakyQueue()
+        with (
+            mock.patch("django_rq.get_queue", return_value=queue),
+            mock.patch("extras.events.get_queue", return_value=queue, create=True),
+        ):
+            yield queue
+
+    def add_job_end_rule(self):
+        """an enabled event rule on runs' jobs completing, as an admin could add."""
+        webhook = Webhook.objects.create(name="w", payload_url="http://hooks.invalid/")
+        rule = EventRule.objects.create(
+            name="r",
+            event_types=[JOB_COMPLETED],
+            enabled=True,
+            action_type=EventRuleActionChoices.WEBHOOK,
+            action_object_type=ContentType.objects.get_for_model(Webhook),
+            action_object_id=webhook.pk,
+        )
+        rule.object_types.set([ObjectType.objects.get_for_model(Run)])
+
+    def test_a_job_end_rule_leaves_a_refused_plan_failed(self):
+        self.add_job_end_rule()
+        with self.redis_down_once() as queue:
+            with self.assertRaises(ValidationError) as caught:
+                actions.request_run(self.flow, self.user)
+            self.assertEqual(caught.exception.messages, [REFUSED])
+            run = Run.objects.get(flow=self.flow)
+            self.assertEqual((run.status, run.error), ("failed", REFUSED))
+            self.assertEqual(run.jobs.get().status, "errored")
+            second = actions.request_run(self.flow, self.user)
+        self.assertEqual(queue.taken, [second.jobs.get()])
+
+    def test_a_job_end_rule_leaves_a_refused_resume_resumable(self):
+        self.add_job_end_rule()
+        approver = User.objects.create_user(username="approver", is_superuser=True)
+        run = Run.objects.create(flow=self.flow, kind="plan", status="apply_failed")
+        with self.redis_down_once() as queue:
+            with self.assertRaises(ValidationError) as caught:
+                actions.resume(run, approver)
+            self.assertEqual(caught.exception.messages, [REFUSED])
+            job = run.jobs.get()
+            self.assertEqual((job.status, job.error), ("errored", REFUSED))
+            actions.resume(run, approver)
+        jobs = list(run.jobs.order_by("pk"))
+        self.assertEqual([j.status for j in jobs], ["errored", "pending"])
+        self.assertEqual(queue.taken, [jobs[1]])
+
+    def test_a_job_that_cannot_be_ended_leaves_its_run_failed(self):
+        with (
+            mock.patch("django_rq.get_queue", return_value=FlakyQueue()),
+            mock.patch.object(actions, "end_job", side_effect=RuntimeError("no")),
+            self.assertLogs("alembic_runner.hosting", "ERROR"),
+            self.assertRaises(ValidationError) as caught,
+        ):
+            actions.request_run(self.flow, self.user)
+        self.assertEqual(caught.exception.messages, [REFUSED])
+        run = Run.objects.get(flow=self.flow)
+        self.assertEqual((run.status, run.error), ("failed", REFUSED))
+
+    def test_a_refused_action_queues_nothing_and_leaves_no_run(self):
+        with (
+            mock.patch.object(PlanRunJob, "enqueue", side_effect=RuntimeError("no")),
+            self.assertRaises(RuntimeError),
+        ):
+            actions.request_run(self.flow, self.user)
+        self.assertFalse(Run.objects.exists())

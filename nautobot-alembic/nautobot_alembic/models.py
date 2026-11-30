@@ -226,6 +226,15 @@ class Run(ApprovableModelMixin, ChangeLoggedModel, BaseModel):
     alembic_version = models.CharField(max_length=30, blank=True)
     error = models.TextField(blank=True)
     output = models.TextField(blank=True, editable=False)
+    # the last job queued for the run, recorded with the move that queued it.
+    job_result = models.ForeignKey(
+        to="extras.JobResult",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="+",
+    )
 
     class Meta:
         ordering = ("-created",)

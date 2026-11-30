@@ -26,5 +26,10 @@ class AlembicConfig(PluginConfig):
         "rust_log": None,
     }
 
+    def ready(self):
+        super().ready()
+        # registers the reconcile system job, which netbox's worker schedules.
+        from . import jobs  # noqa: F401
+
 
 config = AlembicConfig

@@ -12,11 +12,13 @@ from alembic_runner import (
     STARTABLE,
     TOKEN_ENV,
     TRANSITIONS,
+    WORKED_ON,
     ApplyReport,
     Backend,
     BackendError,
     DocumentError,
     DriftReport,
+    JobState,
     Plan,
     RunStatus,
     StateStore,
@@ -26,9 +28,10 @@ from alembic_runner import (
     check_transition,
     failure_status,
     plugin_names,
+    reconcile,
     token_env,
 )
-from alembic_runner.review import deferred
+from alembic_runner.review import BUSY, deferred
 
 
 def plan_bytes(ops, schema_preview=None):
@@ -91,6 +94,52 @@ class StatusTests(unittest.TestCase):
             STARTABLE, {s for s, moves in TRANSITIONS.items() if RunStatus.APPLYING in moves}
         )
         self.assertIn("approved", STARTABLE)
+
+    def test_a_job_works_on_the_runs_a_failed_job_moves(self):
+        self.assertEqual(WORKED_ON, {s for s in RunStatus if failure_status(s) is not None})
+        self.assertEqual(WORKED_ON, BUSY)
+        self.assertLessEqual(WORKED_ON, ACTIVE)
+
+    def test_a_run_whose_job_ended_or_is_gone_fails_as_its_job_would(self):
+        for status in WORKED_ON:
+            for job in (JobState.FINISHED, JobState.FAILED, JobState.MISSING):
+                new, error = reconcile(status, "", job)
+                self.assertEqual(new, failure_status(status))
+                self.assertIn(f"still {status.value}", error)
+        self.assertEqual(
+            reconcile("applying", "", "failed"),
+            (RunStatus.APPLY_FAILED, "Its job failed while the run was still applying."),
+        )
+        self.assertEqual(
+            reconcile("pending", "", "missing"),
+            (RunStatus.FAILED, "Its job is gone; the run was still pending."),
+        )
+        self.assertEqual(
+            reconcile("approved", "", "finished"),
+            (RunStatus.FAILED, "Its job ended while the run was still approved."),
+        )
+
+    def test_a_run_whose_job_can_still_move_it_stays(self):
+        for status in WORKED_ON:
+            for job in (JobState.QUEUED, JobState.RUNNING):
+                self.assertIsNone(reconcile(status, "", job))
+
+    def test_a_run_no_job_works_on_stays(self):
+        for status in set(RunStatus) - WORKED_ON:
+            for job in JobState:
+                self.assertIsNone(reconcile(status, "", job))
+                self.assertIsNone(reconcile(status, "boom", job))
+
+    def test_an_approved_run_waiting_for_its_target_stays_without_a_job(self):
+        busy = "Another run is applying to t; try again later."
+        for job in JobState:
+            self.assertIsNone(reconcile("approved", busy, job))
+
+    def test_reconcile_refuses_what_is_not_a_status_or_a_job_state(self):
+        with self.assertRaises(ValueError):
+            reconcile("nonsense", "", "missing")
+        with self.assertRaises(ValueError):
+            reconcile("pending", "", "nonsense")
 
     def test_an_approved_run_with_a_reason_waits_to_be_started(self):
         self.assertTrue(deferred("approved", "Another run is applying to t; try again later."))

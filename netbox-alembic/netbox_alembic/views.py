@@ -252,6 +252,7 @@ class RunView(generic.ObjectView):
     )
 
     def get_extra_context(self, request, instance):
+        actions.reconcile(instance)
         user = request.user
         reason = actions.refusal(instance, user)
         names = input_names(

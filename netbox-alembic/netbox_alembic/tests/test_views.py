@@ -203,3 +203,24 @@ class ApiTests(ViewTestCase):
         self.assertEqual(self.target.description, "lab")
         response = api.patch(url, {"config": {"url": "x", "token": "leak"}}, format="json")
         self.assertEqual(response.status_code, 400)
+
+
+class ReconcileOnReadTests(ViewTestCase):
+    def stuck_run(self):
+        run = self.waiting_run()
+        Run.objects.filter(pk=run.pk).update(status="planning")
+        return run
+
+    def test_the_run_page_ends_a_run_whose_job_is_gone(self):
+        run = self.stuck_run()
+        page = self.client_for(self.viewer).get(run.get_absolute_url()).content.decode()
+        run.refresh_from_db()
+        self.assertEqual(run.status, "failed")
+        self.assertIn("Its job is gone; the run was still planning.", page)
+
+    def test_the_api_detail_ends_a_run_whose_job_is_gone(self):
+        run = self.stuck_run()
+        response = self.api_for(self.viewer).get(f"/api/plugins/alembic/runs/{run.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"]["value"], "failed")
+        self.assertEqual(response.json()["error"], "Its job is gone; the run was still planning.")

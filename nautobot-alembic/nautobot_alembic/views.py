@@ -213,6 +213,7 @@ class RunUIViewSet(
         context = super().get_extra_context(request, instance)
         if self.action != "retrieve" or instance is None:
             return context
+        actions.reconcile(instance)
         user = request.user
         waiting = instance.status == RunStatus.AWAITING_APPROVAL.value
         held = deferred(instance.status, instance.error)
