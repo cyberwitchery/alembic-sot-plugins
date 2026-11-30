@@ -19,7 +19,7 @@ from alembic_runner import (
 from core.models import DataFile, DataSource, Job, ObjectType
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import connection, transaction
+from django.db import connection
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -613,9 +613,28 @@ class ReconcileTests(RunTestCase):
         self.assertEqual(queued.status, "pending")
 
 
+class FlakyQueue:
+    """an rq queue that refuses the first `refusals` jobs handed to it and takes
+    the rest."""
+
+    def __init__(self, refusals=1):
+        self.refusals, self.taken = refusals, []
+
+    def enqueue(self, func, **kwargs):
+        if self.refusals:
+            self.refusals -= 1
+            raise ConnectionError("redis is down")
+        self.taken.append(kwargs["job"])
+
+
+REFUSED = "Its job could not be queued: ConnectionError: redis is down"
+
+
 @override_settings(PLUGINS_CONFIG=PLUGIN_SETTINGS)
 class HandOffTests(TransactionTestCase):
-    """the hand-off to rq happens on commit, so these commit for real."""
+    """the hand-off to rq happens on commit, so these commit for real. they go
+    through netbox's own enqueue, which records the job before the hand-off, and
+    replace only the rq queue."""
 
     def setUp(self):
         self.user = User.objects.create_user(username="requester")
@@ -626,22 +645,35 @@ class HandOffTests(TransactionTestCase):
         )
 
     def test_a_job_rq_refused_fails_its_run(self):
-        def refused():
-            raise ConnectionError("redis is down")
-
-        # as netbox does: the job is recorded at once and handed to rq on commit.
-        def enqueue(**kwargs):
-            transaction.on_commit(refused)
-
         with (
-            mock.patch.object(PlanRunJob, "enqueue", side_effect=enqueue),
+            mock.patch("django_rq.get_queue", return_value=FlakyQueue()),
             self.assertRaises(ValidationError) as caught,
         ):
             actions.request_run(self.flow, self.user)
         run = Run.objects.get(flow=self.flow)
         self.assertEqual(run.status, "failed")
-        self.assertEqual(run.error, "Its job could not be queued: ConnectionError: redis is down")
-        self.assertEqual(caught.exception.messages, [run.error])
+        self.assertEqual(run.error, REFUSED)
+        self.assertEqual(caught.exception.messages, [REFUSED])
+        job = run.jobs.get()
+        self.assertEqual((job.status, job.error), ("errored", REFUSED))
+
+    def test_a_resume_rq_refused_leaves_the_run_resumable(self):
+        approver = User.objects.create_user(username="approver", is_superuser=True)
+        run = Run.objects.create(flow=self.flow, kind="plan", status="apply_failed")
+        queue = FlakyQueue()
+        with mock.patch("django_rq.get_queue", return_value=queue):
+            with self.assertRaises(ValidationError) as caught:
+                actions.resume(run, approver)
+            self.assertEqual(caught.exception.messages, [REFUSED])
+            run.refresh_from_db()
+            self.assertEqual(run.status, "apply_failed")
+            job = run.jobs.get()
+            self.assertEqual((job.status, job.error), ("errored", REFUSED))
+            actions.resume(run, approver)
+        jobs = list(run.jobs.order_by("pk"))
+        self.assertEqual([j.status for j in jobs], ["errored", "pending"])
+        self.assertEqual(queue.taken, [jobs[1]])
+        self.assertEqual(Run.objects.get(pk=run.pk).status, "apply_failed")
 
     def test_a_refused_action_queues_nothing_and_leaves_no_run(self):
         with (

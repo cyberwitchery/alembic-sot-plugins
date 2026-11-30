@@ -155,12 +155,14 @@ def check_resumable(run, user, job: JobState | str) -> None:
 
 
 @contextmanager
-def queueing():
+def queueing(end_job: Callable[[Any, str], None]):
     """a transaction that queues runs' jobs. the host records a job inside it, so
     a run and the job that moves it on commit together, and hands the job to its
     queue once it commits. yields a function to call with each run whose job was
     queued: a hand-off that raises fails those runs with the error, as a failed
-    job would, and raises it as an ActionError.
+    job would, ends the job each one recorded with `end_job(run, error)`, so no
+    resume or reconcile waits on a job that will never run, and raises the error
+    as an ActionError.
 
     the hand-off is seen only when this is the outermost transaction. inside
     another one it happens when that one commits, and its caller gets the error."""
@@ -176,7 +178,9 @@ def queueing():
             raise
         message = f"Its job could not be queued: {type(e).__name__}: {e}"
         for run in queued:
-            fail(run, message)
+            with transaction.atomic():
+                end_job(locked(run), message)
+                fail(run, message)
         raise ActionError(message) from e
 
 

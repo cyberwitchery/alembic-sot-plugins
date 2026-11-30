@@ -12,6 +12,7 @@ from .settings import setting
 __all__ = [
     "ActionError",
     "approve",
+    "end_job",
     "job_state",
     "move",
     "reconcile",
@@ -65,6 +66,17 @@ def job_state(run):
     return JobState.RUNNING
 
 
+def end_job(run, error):
+    """mark the last job queued for `run` failed, with `error`, if it never started."""
+    from nautobot.extras.choices import JobResultStatusChoices as S
+
+    result = run.job_result
+    if result is not None and job_state(run) is JobState.QUEUED:
+        result.set_status(S.STATUS_FAILURE)
+        result.traceback = error
+        result.save()
+
+
 def reconcile(run):
     """end `run` if it waits on a job that ended or is gone."""
     return hosting.reconcile_run(run, job_state)
@@ -80,7 +92,7 @@ def refusal(run, user):
 def request_run(flow, user, kind=RunKindChoices.PLAN):
     """start a plan or drift run. a new plan supersedes the flow's open ones and
     cancels their pending approval workflows."""
-    with hosting.queueing() as queued:
+    with hosting.queueing(end_job) as queued:
         run = hosting.create_run(
             Run,
             flow,
@@ -112,7 +124,7 @@ def _approve(queued, run, user):
 
 def approve(run, user):
     """the app's own approval, for a run no approval workflow applies to."""
-    with hosting.queueing() as queued:
+    with hosting.queueing(end_job) as queued:
         run = hosting.locked(run)
         if workflow_for(run) is not None:
             raise ActionError("This run is approved through its approval workflow.")
@@ -134,7 +146,7 @@ def reject(run, user):
 
 def resume(run, user):
     """re-run the approved plan of a failed apply; alembic's journal skips what landed."""
-    with hosting.queueing() as queued:
+    with hosting.queueing(end_job) as queued:
         run = hosting.locked(run)
         hosting.check_resumable(run, user, job_state(run))
         _queue(queued, "ApplyRun", run, user)
@@ -159,7 +171,7 @@ def workflow_approved(run, approval_workflow):
     """a workflow's last stage approved the run. the requester alone approving it
     does not count when a distinct approver is required."""
     responses = _approvers(approval_workflow)
-    with hosting.queueing() as queued:
+    with hosting.queueing(end_job) as queued:
         run = hosting.locked(run)
         if run.status != RunStatus.AWAITING_APPROVAL.value:
             return

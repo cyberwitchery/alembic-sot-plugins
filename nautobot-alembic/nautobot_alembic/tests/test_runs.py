@@ -17,7 +17,7 @@ from alembic_runner import (
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import connection, transaction
+from django.db import connection
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from nautobot.extras.models import GitRepository, Job, JobResult, SecretsGroup
@@ -29,6 +29,7 @@ from nautobot_alembic.models import Backend, Flow, Run
 User = get_user_model()
 # the real enqueue, before a test patches it.
 ENQUEUE = actions.enqueue
+REFUSED = "Its job could not be queued: ConnectionError: redis is down"
 
 INVENTORY = "schema:\n  types: {}\n"
 CREATE = {"op": "create", "uid": "u", "type_name": "t"}
@@ -548,21 +549,37 @@ class HandOffTests(TransactionTestCase):
             name="sites", git_repository=repository, inventory="inventory.yaml", target=target
         )
 
+    def flaky_celery(self):
+        """celery refuses the first job handed to it and takes the next. only
+        `run_job` is replaced; nautobot's own enqueue saves the job result."""
+        run_job = mock.MagicMock()
+        run_job.apply_async.side_effect = [ConnectionError("redis is down"), None]
+        return mock.patch("nautobot.extras.jobs.run_job", run_job)
+
     def test_a_job_celery_refused_fails_its_run(self):
-        def refused():
-            raise ConnectionError("redis is down")
-
-        # as nautobot does: the job result is saved at once and the job handed
-        # to celery on commit.
-        def enqueue(name, run, user):
-            transaction.on_commit(refused)
-
-        with (
-            mock.patch.object(actions, "enqueue", enqueue),
-            self.assertRaises(ValidationError) as caught,
-        ):
+        with self.flaky_celery(), self.assertRaises(ValidationError) as caught:
             actions.request_run(self.flow, self.user)
         run = Run.objects.get(flow=self.flow)
         self.assertEqual(run.status, "failed")
-        self.assertEqual(run.error, "Its job could not be queued: ConnectionError: redis is down")
-        self.assertEqual(caught.exception.messages, [run.error])
+        self.assertEqual(run.error, REFUSED)
+        self.assertEqual(caught.exception.messages, [REFUSED])
+        self.assertEqual(run.job_result.status, "FAILURE")
+        self.assertEqual(run.job_result.traceback, REFUSED)
+
+    def test_a_resume_celery_refused_leaves_the_run_resumable(self):
+        approver = User.objects.create_user(username="approver", is_superuser=True)
+        run = Run.objects.create(flow=self.flow, kind="plan", status="apply_failed")
+        with self.flaky_celery() as run_job:
+            with self.assertRaises(ValidationError) as caught:
+                actions.resume(run, approver)
+            self.assertEqual(caught.exception.messages, [REFUSED])
+            run.refresh_from_db()
+            self.assertEqual(run.status, "apply_failed")
+            refused = run.job_result
+            self.assertEqual((refused.status, refused.traceback), ("FAILURE", REFUSED))
+            actions.resume(run, approver)
+        run.refresh_from_db()
+        self.assertEqual(run.status, "apply_failed")
+        self.assertNotEqual(run.job_result, refused)
+        self.assertEqual(run.job_result.status, "PENDING")
+        self.assertEqual(run_job.apply_async.call_count, 2)

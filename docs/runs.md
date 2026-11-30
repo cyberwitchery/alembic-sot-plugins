@@ -45,9 +45,17 @@ default), someone other than the requester decides a run.
 a plan, an approval and a resume each queue a job: netbox's rq or nautobot's
 celery. the job is recorded in the same transaction that moves the run, and
 handed to the queue once that transaction commits. if the hand-off fails, the
-run ends where a failed job would leave it, with the error, and the action
-answers with that error. a resume is refused while the run's last job is still
-queued or running.
+run ends where a failed job would leave it, with the error, the job is recorded
+as ended (errored on netbox, failed on nautobot), and the action answers with
+that error. a resume is refused while the run's last job is still queued or
+running, so a resume whose hand-off failed can be tried again.
+
+on nautobot, an approval workflow approves a run inside nautobot's own
+transaction, and a hand-off that fails there raises in nautobot, not in the
+app. the run stays `approved`, with a job result that stays pending and that
+nothing will run, and resume refuses it. to free such a run, delete that job
+result under jobs, job results: the run's job is then gone, and the next read
+of the run, or the sweeper, fails it. plan again from there.
 
 a run in `pending`, `planning`, `approved` or `applying` waits on its job. if
 that job ended, failed or is gone while the run still waits, the run moves to

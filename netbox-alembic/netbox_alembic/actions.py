@@ -13,6 +13,7 @@ QUEUE = "netbox_alembic.alembic"
 __all__ = [
     "ActionError",
     "approve",
+    "end_job",
     "job_state",
     "move",
     "reconcile",
@@ -41,6 +42,13 @@ def job_state(run):
     return JOB_STATES.get(job.status, JobState.RUNNING)
 
 
+def end_job(run, error):
+    """mark the last job queued for `run` errored, with `error`, if it never started."""
+    job = run.jobs.order_by("-pk").first()
+    if job is not None and JOB_STATES.get(job.status) is JobState.QUEUED:
+        job.terminate(status=JobStatusChoices.STATUS_ERRORED, error=error)
+
+
 def reconcile(run):
     """end `run` if it waits on a job that ended or is gone."""
     return hosting.reconcile_run(run, job_state)
@@ -63,7 +71,7 @@ def request_run(flow, user, kind=RunKindChoices.PLAN):
     """start a plan or drift run. a new plan supersedes the flow's open ones."""
     from .jobs import PlanRunJob
 
-    with hosting.queueing() as queued:
+    with hosting.queueing(end_job) as queued:
         run = hosting.create_run(Run, flow, user, kind, supersede=kind == RunKindChoices.PLAN)
         _queue(queued, PlanRunJob, run, user)
     return run
@@ -72,7 +80,7 @@ def request_run(flow, user, kind=RunKindChoices.PLAN):
 def approve(run, user):
     from .jobs import ApplyRunJob
 
-    with hosting.queueing() as queued:
+    with hosting.queueing(end_job) as queued:
         run = hosting.locked(run)
         hosting.check_approver(run, user, setting("require_distinct_approver"))
         approved = hosting.approve(run, user, setting("plan_ttl_hours"))
@@ -94,7 +102,7 @@ def resume(run, user):
     """re-run the approved plan of a failed apply; alembic's journal skips what landed."""
     from .jobs import ApplyRunJob
 
-    with hosting.queueing() as queued:
+    with hosting.queueing(end_job) as queued:
         run = hosting.locked(run)
         hosting.check_resumable(run, user, job_state(run))
         _queue(queued, ApplyRunJob, run, user)
