@@ -681,11 +681,13 @@ class HandOffTests(TransactionTestCase):
 
     @contextmanager
     def redis_down_once(self):
-        """redis refuses the first job, for the app's queue and for webhooks."""
+        """redis refuses the first job, for the app's queue and for webhooks.
+        netbox 4.6's `extras.events` queues webhooks with its own `get_queue`;
+        4.7.1's has none."""
         queue = FlakyQueue()
         with (
             mock.patch("django_rq.get_queue", return_value=queue),
-            mock.patch("extras.events.get_queue", return_value=queue),
+            mock.patch("extras.events.get_queue", return_value=queue, create=True),
         ):
             yield queue
 
