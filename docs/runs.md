@@ -48,7 +48,8 @@ handed to the queue once that transaction commits. if the hand-off fails, the
 run ends where a failed job would leave it, with the error, the job is recorded
 as ended (errored on netbox, failed on nautobot), and the action answers with
 that error. a resume is refused while the run's last job is still queued or
-running, so a resume whose hand-off failed can be tried again.
+running; a resume whose hand-off failed has ended its job, so it can be tried
+again.
 
 on nautobot, an approval workflow approves a run inside nautobot's own
 transaction, and a hand-off that fails there raises in nautobot, not in the
