@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- a run whose job ended, failed or is gone while the run still waited on it (pending, planning, approved or applying) now ends as a failed job would leave it, an applying one as `apply_failed` so it can be resumed, instead of blocking its flow forever. a run's page and its api detail check this, and a sweeper checks every run: a netbox system job that runs hourly, and a nautobot job to schedule. a job its queue refuses fails its run with the error, and a resume is refused while the run's job is still queued or running. on nautobot a run records its last job, so let runs in progress finish before upgrading (#10)
 - editing a flow supersedes its runs that are not applying yet, so an approval no longer carries over to a changed flow
 - **breaking** runs need alembic 0.13: `alembic-runner` refuses anything outside `>= 0.13, < 0.14`
 - **breaking** alembic 0.13 names netbox and nautobot types `app_label.model`: every netbox type with a multi-word model is renamed (`ipam.ip_address` is now `ipam.ipaddress`, `dcim.device_type` `dcim.devicetype`), and some nautobot types change too (see alembic's 0.13.0 changelog). rename them in stored inventories, map specs and alembic state before the first run on 0.13

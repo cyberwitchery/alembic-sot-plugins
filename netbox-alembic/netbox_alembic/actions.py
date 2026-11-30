@@ -1,7 +1,8 @@
 """what a user can do to a run. views and the rest api both go through here."""
 
-from alembic_runner import hosting
+from alembic_runner import JobState, hosting
 from alembic_runner.hosting import ActionError, move
+from core.choices import JobStatusChoices
 from django.db import transaction
 
 from .models import Run, RunKindChoices
@@ -9,7 +10,46 @@ from .settings import setting
 
 QUEUE = "netbox_alembic.alembic"
 
-__all__ = ["ActionError", "approve", "move", "refusal", "reject", "request_run", "resume"]
+__all__ = [
+    "ActionError",
+    "approve",
+    "job_state",
+    "move",
+    "reconcile",
+    "refusal",
+    "reject",
+    "request_run",
+    "resume",
+]
+
+JOB_STATES = {
+    JobStatusChoices.STATUS_PENDING: JobState.QUEUED,
+    JobStatusChoices.STATUS_SCHEDULED: JobState.QUEUED,
+    JobStatusChoices.STATUS_RUNNING: JobState.RUNNING,
+    JobStatusChoices.STATUS_COMPLETED: JobState.FINISHED,
+    JobStatusChoices.STATUS_ERRORED: JobState.FAILED,
+    JobStatusChoices.STATUS_FAILED: JobState.FAILED,
+}
+
+
+def job_state(run):
+    """the state of the last job queued for `run`."""
+    job = run.jobs.order_by("-pk").first()
+    if job is None:
+        return JobState.MISSING
+    # a status netbox adds later is taken as running: the run is left alone.
+    return JOB_STATES.get(job.status, JobState.RUNNING)
+
+
+def reconcile(run):
+    """end `run` if it waits on a job that ended or is gone."""
+    return hosting.reconcile_run(run, job_state)
+
+
+def _queue(queued, job, run, user):
+    # netbox records the job now and hands it to rq once the transaction commits.
+    job.enqueue(instance=run, user=user, queue_name=QUEUE)
+    queued(run)
 
 
 def refusal(run, user):
@@ -23,23 +63,21 @@ def request_run(flow, user, kind=RunKindChoices.PLAN):
     """start a plan or drift run. a new plan supersedes the flow's open ones."""
     from .jobs import PlanRunJob
 
-    with transaction.atomic():
+    with hosting.queueing() as queued:
         run = hosting.create_run(Run, flow, user, kind, supersede=kind == RunKindChoices.PLAN)
-        transaction.on_commit(lambda: PlanRunJob.enqueue(instance=run, user=user, queue_name=QUEUE))
+        _queue(queued, PlanRunJob, run, user)
     return run
 
 
 def approve(run, user):
     from .jobs import ApplyRunJob
 
-    with transaction.atomic():
+    with hosting.queueing() as queued:
         run = hosting.locked(run)
         hosting.check_approver(run, user, setting("require_distinct_approver"))
         approved = hosting.approve(run, user, setting("plan_ttl_hours"))
         if approved:
-            transaction.on_commit(
-                lambda: ApplyRunJob.enqueue(instance=run, user=user, queue_name=QUEUE)
-            )
+            _queue(queued, ApplyRunJob, run, user)
     if not approved:
         raise ActionError("This plan is too old to approve. Plan again.")
     return run
@@ -56,10 +94,8 @@ def resume(run, user):
     """re-run the approved plan of a failed apply; alembic's journal skips what landed."""
     from .jobs import ApplyRunJob
 
-    with transaction.atomic():
+    with hosting.queueing() as queued:
         run = hosting.locked(run)
-        hosting.check_resumable(run, user)
-        transaction.on_commit(
-            lambda: ApplyRunJob.enqueue(instance=run, user=user, queue_name=QUEUE)
-        )
+        hosting.check_resumable(run, user, job_state(run))
+        _queue(queued, ApplyRunJob, run, user)
     return run

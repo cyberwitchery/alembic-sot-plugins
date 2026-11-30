@@ -63,6 +63,11 @@ class RunViewSet(ReadOnlyModelViewSet):
     serializer_class = serializers.RunSerializer
     filterset_class = filters.RunFilterSet
 
+    def retrieve(self, request, *args, **kwargs):
+        run = self.get_object()
+        actions.reconcile(run)
+        return Response(self.get_serializer(run).data)
+
     def _decide(self, request, pk, fn, code=status.HTTP_200_OK):
         # the viewset restricts its queryset by the method (POST reads as "add");
         # an action only needs the run to be visible.

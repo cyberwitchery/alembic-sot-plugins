@@ -10,6 +10,7 @@ a host's run model carries the fields both apps define: `flow`, `kind`,
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
 
@@ -19,7 +20,16 @@ from django.utils import timezone
 
 from .pipeline import Outcome, RunFailed, approved_plan
 from .plan import Plan
-from .status import STARTABLE, RunStatus, TransitionError, check_transition, failure_status
+from .status import (
+    STARTABLE,
+    WORKED_ON,
+    JobState,
+    RunStatus,
+    TransitionError,
+    check_transition,
+    failure_status,
+    reconcile,
+)
 
 # a new plan of a flow takes these runs' place.
 SUPERSEDABLE = (RunStatus.AWAITING_APPROVAL.value, RunStatus.APPLY_FAILED.value)
@@ -133,11 +143,61 @@ def reject(run, user):
     return move(run, RunStatus.REJECTED, decided_by=user, decided_at=now, finished_at=now)
 
 
-def check_resumable(run, user) -> None:
+def check_resumable(run, user, job: JobState | str) -> None:
+    """refuse a resume `user` may not make, of a run no apply starts from, or of
+    one whose last job (`job`) is still queued or running."""
     if not user.has_perm(_approve_perm(run), run):
         raise PermissionDenied("You may not resume this run.")
     if run.status not in STARTABLE:
         raise ActionError("Only an approved run or a failed apply can be started.")
+    if JobState(job) in (JobState.QUEUED, JobState.RUNNING):
+        raise ActionError(f"This run's job is still {JobState(job).value}.")
+
+
+@contextmanager
+def queueing():
+    """a transaction that queues runs' jobs. the host records a job inside it, so
+    a run and the job that moves it on commit together, and hands the job to its
+    queue once it commits. yields a function to call with each run whose job was
+    queued: a hand-off that raises fails those runs with the error, as a failed
+    job would, and raises it as an ActionError.
+
+    the hand-off is seen only when this is the outermost transaction. inside
+    another one it happens when that one commits, and its caller gets the error."""
+    queued: list = []
+    committed: list = []
+    try:
+        with transaction.atomic():
+            # registered before any job, so it runs before the hosts' own hand-offs.
+            transaction.on_commit(lambda: committed.append(True))
+            yield queued.append
+    except Exception as e:
+        if not (committed and queued):
+            raise
+        message = f"Its job could not be queued: {type(e).__name__}: {e}"
+        for run in queued:
+            fail(run, message)
+        raise ActionError(message) from e
+
+
+def reconcile_run(run, job_state: Callable[[Any], JobState | str]) -> bool:
+    """move a run whose job ended or is gone, while it waited on that job, to the
+    status a failed job leaves it in. `job_state` reads the run's last job from
+    its host, under the run's lock. returns whether the run moved."""
+    if run.status not in WORKED_ON:
+        return False
+    with transaction.atomic():
+        current = locked(run)
+        decision = reconcile(current.status, current.error, job_state(current))
+        if decision is None:
+            return False
+        new, message = decision
+        fields: dict[str, Any] = {"error": message}
+        if new is RunStatus.FAILED:
+            fields["finished_at"] = timezone.now()
+        move(current, new, **fields)
+    run.refresh_from_db()
+    return True
 
 
 # jobs

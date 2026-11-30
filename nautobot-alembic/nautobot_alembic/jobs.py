@@ -3,11 +3,12 @@
 import os
 from pathlib import Path
 
-from alembic_runner import RunnerError, RunStatus, WorkspaceError, hosting
+from alembic_runner import WORKED_ON, RunnerError, RunStatus, WorkspaceError, hosting
 from alembic_runner.pipeline import apply_run, plan_run, snapshot
 from django.utils import timezone
 from nautobot.apps.jobs import Job, StringVar, register_jobs
 
+from . import actions
 from .models import Run, RunKindChoices
 from .settings import SettingsError, runner, runner_flow
 
@@ -102,4 +103,20 @@ class ApplyRun(RunJob):
         hosting.settle(run, outcome)
 
 
-register_jobs(PlanRun, ApplyRun)
+class ReconcileRuns(Job):
+    """end the runs whose job ended or is gone while they waited on it. a run's
+    page and its api detail check the same when they are read; schedule this job
+    to sweep the rest."""
+
+    class Meta:
+        name = "Alembic reconcile runs"
+        description = "End the runs whose job ended or is gone while they waited on it."
+        has_sensitive_variables = False
+
+    def run(self):
+        for run in Run.objects.filter(status__in=sorted(s.value for s in WORKED_ON)):
+            if actions.reconcile(run):
+                self.logger.warning(f"run {run.pk}: {run.error}")
+
+
+register_jobs(PlanRun, ApplyRun, ReconcileRuns)

@@ -26,10 +26,13 @@ from .status import (
     ACTIVE,
     STARTABLE,
     TRANSITIONS,
+    WORKED_ON,
+    JobState,
     RunStatus,
     TransitionError,
     check_transition,
     failure_status,
+    reconcile,
 )
 from .workspace import Workspace, WorkspaceError
 
@@ -43,6 +46,7 @@ __all__ = [
     "SUPPORTED",
     "TOKEN_ENV",
     "TRANSITIONS",
+    "WORKED_ON",
     "ApplyOutcome",
     "ApplyReport",
     "Backend",
@@ -53,6 +57,7 @@ __all__ = [
     "DriftReport",
     "Flow",
     "InventoryOutcome",
+    "JobState",
     "Plan",
     "PlanOutcome",
     "RunStatus",
@@ -65,5 +70,6 @@ __all__ = [
     "check_transition",
     "failure_status",
     "plugin_names",
+    "reconcile",
     "token_env",
 ]

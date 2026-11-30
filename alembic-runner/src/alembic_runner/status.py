@@ -58,6 +58,28 @@ ACTIVE = frozenset(
 # an apply job starts from these: an approval, or a failed apply it resumes.
 STARTABLE = frozenset({RunStatus.APPROVED, RunStatus.APPLY_FAILED})
 
+# a job works on a run in one of these: it waits for its job to move it on.
+WORKED_ON = frozenset(
+    {RunStatus.PENDING, RunStatus.PLANNING, RunStatus.APPROVED, RunStatus.APPLYING}
+)
+
+
+class JobState(str, Enum):
+    """the latest job of a run, as its host records it."""
+
+    QUEUED = "queued"
+    RUNNING = "running"
+    FINISHED = "finished"
+    FAILED = "failed"
+    MISSING = "missing"
+
+
+_JOB_ENDED = {
+    JobState.FINISHED: "Its job ended while the run was still {}.",
+    JobState.FAILED: "Its job failed while the run was still {}.",
+    JobState.MISSING: "Its job is gone; the run was still {}.",
+}
+
 
 def failure_status(current: RunStatus | str) -> RunStatus | None:
     """where a run goes when its job fails: a failed plan is over, a failed apply
@@ -68,6 +90,20 @@ def failure_status(current: RunStatus | str) -> RunStatus | None:
     if current is RunStatus.APPLYING:
         return RunStatus.APPLY_FAILED
     return None
+
+
+def reconcile(
+    current: RunStatus | str, error: str, job: JobState | str
+) -> tuple[RunStatus, str] | None:
+    """where a run goes when the job working on it ended or is gone, and the error
+    it gets, or None while that job can still move it. an approved run whose
+    apply waited for a busy target holds without a job, and stays."""
+    current, job = RunStatus(current), JobState(job)
+    if current not in WORKED_ON or job not in _JOB_ENDED:
+        return None
+    if current is RunStatus.APPROVED and error:
+        return None
+    return failure_status(current), _JOB_ENDED[job].format(current.value)
 
 
 class TransitionError(ValueError):

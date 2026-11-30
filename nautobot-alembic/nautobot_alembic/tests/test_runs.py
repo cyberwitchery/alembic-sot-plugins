@@ -17,16 +17,18 @@ from alembic_runner import (
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import connection
-from django.test import TestCase, override_settings
+from django.db import connection, transaction
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
-from nautobot.extras.models import GitRepository, SecretsGroup
+from nautobot.extras.models import GitRepository, Job, JobResult, SecretsGroup
 from nautobot.users.models import ObjectPermission
 
 from nautobot_alembic import actions, jobs, settings
 from nautobot_alembic.models import Backend, Flow, Run
 
 User = get_user_model()
+# the real enqueue, before a test patches it.
+ENQUEUE = actions.enqueue
 
 INVENTORY = "schema:\n  types: {}\n"
 CREATE = {"op": "create", "uid": "u", "type_name": "t"}
@@ -403,3 +405,164 @@ class PluginKindTests(TestCase):
         backend = settings.runner_backend(Backend(name="l", kind="lab"))
         self.assertTrue(backend.plugin)
         self.assertEqual(backend.kind, "lab")
+
+
+def record_job(run, status):
+    """the job result nautobot keeps for `run`'s last job, in `status`."""
+    result = JobResult.objects.create(name="Alembic plan", status=status)
+    Run.objects.filter(pk=run.pk).update(job_result=result)
+    run.refresh_from_db()
+    return result
+
+
+class ReconcileTests(RunTestCase):
+    def request(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            return actions.request_run(self.flow, self.requester)
+
+    def test_a_run_whose_job_is_queued_or_running_stays(self):
+        run = self.request()
+        for status in ("PENDING", "RECEIVED", "RETRY", "STARTED"):
+            record_job(run, status)
+            with self.subTest(job=status):
+                self.assertFalse(actions.reconcile(run))
+                self.assertEqual(run.status, "pending")
+
+    def test_a_run_whose_job_ended_fails_and_frees_its_flow(self):
+        run = self.request()
+        record_job(run, "SUCCESS")
+        self.assertTrue(actions.reconcile(run))
+        self.assertEqual(run.status, "failed")
+        self.assertEqual(run.error, "Its job ended while the run was still pending.")
+        self.assertIsNotNone(run.finished_at)
+        self.assertEqual(self.request().status, "pending")
+
+    def test_a_run_without_a_job_fails(self):
+        run = self.request()
+        self.assertTrue(actions.reconcile(run))
+        self.assertEqual(run.status, "failed")
+        self.assertEqual(run.error, "Its job is gone; the run was still pending.")
+
+    def test_a_run_whose_job_result_was_deleted_fails(self):
+        run = self.request()
+        record_job(run, "STARTED").delete()
+        run.refresh_from_db()
+        self.assertTrue(actions.reconcile(run))
+        self.assertEqual(run.status, "failed")
+
+    def test_an_applying_run_whose_job_failed_can_be_resumed(self):
+        run = self.approve(self.plan())
+        result = record_job(run, "STARTED")
+        hosting.start_apply(run)
+        self.assertFalse(actions.reconcile(run))
+        JobResult.objects.filter(pk=result.pk).update(status="FAILURE")
+        self.assertTrue(actions.reconcile(run))
+        self.assertEqual(run.status, "apply_failed")
+        self.assertEqual(run.error, "Its job failed while the run was still applying.")
+        self.assertIsNone(run.finished_at)
+        self.enqueued.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            actions.resume(run, self.approver)
+        self.assertEqual(self.enqueued, [("ApplyRun", run.pk)])
+
+    def test_a_plan_job_that_handed_the_run_on_does_not_end_it(self):
+        run = self.plan()
+        record_job(run, "SUCCESS")
+        run = self.approve(run)
+        record_job(run, "PENDING")
+        self.assertFalse(actions.reconcile(run))
+        self.assertEqual(run.status, "approved")
+
+    def test_an_approved_run_waiting_for_its_target_stays(self):
+        run = self.approve(self.plan())
+        record_job(run, "SUCCESS")
+        hosting.defer(run, "Another run is applying to nautobot; try again later.")
+        run.refresh_from_db()
+        self.assertFalse(actions.reconcile(run))
+        self.assertEqual(run.status, "approved")
+
+    def test_resume_refuses_a_run_whose_job_is_queued_or_running(self):
+        run = self.approve(self.plan())
+        hosting.start_apply(run)
+        hosting.fail(run, "boom")
+        for status in ("PENDING", "STARTED"):
+            record_job(run, status)
+            with self.subTest(job=status), self.assertRaises(ValidationError):
+                actions.resume(run, self.approver)
+
+    def test_the_sweeper_ends_the_runs_whose_job_is_gone(self):
+        stuck = self.request()
+        other = Flow.objects.create(
+            name="other",
+            git_repository=self.repository,
+            inventory="inventory.yaml",
+            target=self.target,
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            queued = actions.request_run(other, self.requester)
+        record_job(queued, "PENDING")
+        self.job(jobs.ReconcileRuns).run()
+        stuck.refresh_from_db()
+        queued.refresh_from_db()
+        self.assertEqual(stuck.status, "failed")
+        self.assertEqual(queued.status, "pending")
+
+    def test_enqueue_records_the_job_result_on_the_run(self):
+        run = self.request()
+        result = JobResult.objects.create(name="Alembic plan")
+        with (
+            mock.patch.object(Job.objects, "get", return_value=mock.sentinel.job),
+            mock.patch.object(JobResult, "enqueue_job", return_value=result) as enqueue_job,
+        ):
+            ENQUEUE("PlanRun", run, self.requester)
+        enqueue_job.assert_called_once_with(
+            mock.sentinel.job, self.requester, job_kwargs={"run_id": str(run.pk)}
+        )
+        run.refresh_from_db()
+        self.assertEqual(run.job_result, result)
+
+    def test_a_job_that_is_not_installed_refuses_the_run(self):
+        with (
+            mock.patch.object(actions, "enqueue", ENQUEUE),
+            mock.patch.object(Job.objects, "get", side_effect=Job.DoesNotExist),
+            self.assertRaises(ValidationError) as caught,
+        ):
+            actions.request_run(self.flow, self.requester)
+        self.assertIn("PlanRun job is not installed", caught.exception.messages[0])
+        self.assertFalse(Run.objects.filter(flow=self.flow).exists())
+
+
+@override_settings(PLUGINS_CONFIG=SETTINGS)
+class HandOffTests(TransactionTestCase):
+    """the hand-off to celery happens on commit, so these commit for real."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="requester")
+        repository = GitRepository.objects.create(
+            name="inventory", slug="inventory", remote_url="file:///tmp/none", branch="main"
+        )
+        target = Backend.objects.create(
+            name="nautobot", kind="nautobot", config={"url": "http://nautobot:8080"}
+        )
+        self.flow = Flow.objects.create(
+            name="sites", git_repository=repository, inventory="inventory.yaml", target=target
+        )
+
+    def test_a_job_celery_refused_fails_its_run(self):
+        def refused():
+            raise ConnectionError("redis is down")
+
+        # as nautobot does: the job result is saved at once and the job handed
+        # to celery on commit.
+        def enqueue(name, run, user):
+            transaction.on_commit(refused)
+
+        with (
+            mock.patch.object(actions, "enqueue", enqueue),
+            self.assertRaises(ValidationError) as caught,
+        ):
+            actions.request_run(self.flow, self.user)
+        run = Run.objects.get(flow=self.flow)
+        self.assertEqual(run.status, "failed")
+        self.assertEqual(run.error, "Its job could not be queued: ConnectionError: redis is down")
+        self.assertEqual(caught.exception.messages, [run.error])

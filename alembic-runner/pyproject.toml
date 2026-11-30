@@ -42,7 +42,9 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.coverage.run]
 source = ["alembic_runner"]
 branch = true
+# hosting needs django, which only the host suites install; they cover it.
+omit = ["*/alembic_runner/hosting.py"]
 
 [tool.coverage.report]
-fail_under = 71
+fail_under = 86
 show_missing = true

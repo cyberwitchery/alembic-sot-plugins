@@ -40,6 +40,34 @@ default), someone other than the requester decides a run.
   target one apply. an approved run whose target is busy stays approved and
   says why; resume starts it once the other apply is done.
 
+## runs and their jobs
+
+a plan, an approval and a resume each queue a job: netbox's rq or nautobot's
+celery. the job is recorded in the same transaction that moves the run, and
+handed to the queue once that transaction commits. if the hand-off fails, the
+run ends where a failed job would leave it, with the error, and the action
+answers with that error. a resume is refused while the run's last job is still
+queued or running.
+
+a run in `pending`, `planning`, `approved` or `applying` waits on its job. if
+that job ended, failed or is gone while the run still waits, the run moves to
+where a failed job leaves it: `failed`, or `apply_failed` for an applying run,
+which keeps its journal and can be resumed. an approved run whose target was
+busy waits for a resume, not a job, and stays.
+
+reading a run's page or its rest detail checks this, and a sweeper checks every
+waiting run:
+
+- netbox: the system job `alembic reconcile runs`, which netbox's worker
+  schedules hourly.
+- nautobot: the job *Alembic reconcile runs*. it does not run on its own;
+  schedule it, hourly for example, under jobs.
+
+the check goes by the job's record, so a job still recorded as queued or
+running counts as alive. on nautobot each run records its last job; runs
+queued before that record existed (0.3.0 and earlier) have none, so let runs in
+progress finish before upgrading.
+
 a drift run (`alembic plan --report`) records how the target differs from the
 inventory and never goes to approval.
 
@@ -57,7 +85,8 @@ both hosts serve the same endpoints under `/api/plugins/alembic/`:
   workflow is decided there instead.
 - `POST runs/<id>/resume/`: start an approved run whose target was busy, or
   resume a failed apply. needs `approve` on runs.
+- `GET runs/<id>/`: the run, after the check above.
 - `GET runs/<id>/plan/`: the plan exactly as alembic wrote it.
 
-an action that is not allowed answers `403`; one the run's state does not allow
-answers `409` with the reason.
+an action that is not allowed answers `403`; one the run's state does not allow,
+or whose job could not be queued, answers `409` with the reason.
