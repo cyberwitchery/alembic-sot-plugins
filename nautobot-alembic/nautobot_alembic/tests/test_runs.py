@@ -566,6 +566,18 @@ class HandOffTests(TransactionTestCase):
         self.assertEqual(run.job_result.status, "FAILURE")
         self.assertEqual(run.job_result.traceback, REFUSED)
 
+    def test_a_job_that_cannot_be_ended_leaves_its_run_failed(self):
+        with (
+            self.flaky_celery(),
+            mock.patch.object(actions, "end_job", side_effect=RuntimeError("no")),
+            self.assertLogs("alembic_runner.hosting", "ERROR"),
+            self.assertRaises(ValidationError) as caught,
+        ):
+            actions.request_run(self.flow, self.user)
+        self.assertEqual(caught.exception.messages, [REFUSED])
+        run = Run.objects.get(flow=self.flow)
+        self.assertEqual((run.status, run.error), ("failed", REFUSED))
+
     def test_a_resume_celery_refused_leaves_the_run_resumable(self):
         approver = User.objects.create_user(username="approver", is_superuser=True)
         run = Run.objects.create(flow=self.flow, kind="plan", status="apply_failed")

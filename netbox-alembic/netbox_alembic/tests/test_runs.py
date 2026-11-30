@@ -1,6 +1,7 @@
 import json
 import tempfile
 import uuid
+from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,6 +17,7 @@ from alembic_runner import (
     Workspace,
     hosting,
 )
+from core.events import JOB_COMPLETED
 from core.models import DataFile, DataSource, Job, ObjectType
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -23,6 +25,8 @@ from django.db import connection
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from extras.choices import EventRuleActionChoices
+from extras.models import EventRule, Webhook
 from users.models import ObjectPermission, User
 
 from netbox_alembic import AlembicConfig, actions, settings
@@ -674,6 +678,68 @@ class HandOffTests(TransactionTestCase):
         self.assertEqual([j.status for j in jobs], ["errored", "pending"])
         self.assertEqual(queue.taken, [jobs[1]])
         self.assertEqual(Run.objects.get(pk=run.pk).status, "apply_failed")
+
+    @contextmanager
+    def redis_down_once(self):
+        """redis refuses the first job, for the app's queue and for webhooks."""
+        queue = FlakyQueue()
+        with (
+            mock.patch("django_rq.get_queue", return_value=queue),
+            mock.patch("extras.events.get_queue", return_value=queue),
+        ):
+            yield queue
+
+    def add_job_end_rule(self):
+        """an enabled event rule on runs' jobs completing, as an admin could add."""
+        webhook = Webhook.objects.create(name="w", payload_url="http://hooks.invalid/")
+        rule = EventRule.objects.create(
+            name="r",
+            event_types=[JOB_COMPLETED],
+            enabled=True,
+            action_type=EventRuleActionChoices.WEBHOOK,
+            action_object_type=ContentType.objects.get_for_model(Webhook),
+            action_object_id=webhook.pk,
+        )
+        rule.object_types.set([ObjectType.objects.get_for_model(Run)])
+
+    def test_a_job_end_rule_leaves_a_refused_plan_failed(self):
+        self.add_job_end_rule()
+        with self.redis_down_once() as queue:
+            with self.assertRaises(ValidationError) as caught:
+                actions.request_run(self.flow, self.user)
+            self.assertEqual(caught.exception.messages, [REFUSED])
+            run = Run.objects.get(flow=self.flow)
+            self.assertEqual((run.status, run.error), ("failed", REFUSED))
+            self.assertEqual(run.jobs.get().status, "errored")
+            second = actions.request_run(self.flow, self.user)
+        self.assertEqual(queue.taken, [second.jobs.get()])
+
+    def test_a_job_end_rule_leaves_a_refused_resume_resumable(self):
+        self.add_job_end_rule()
+        approver = User.objects.create_user(username="approver", is_superuser=True)
+        run = Run.objects.create(flow=self.flow, kind="plan", status="apply_failed")
+        with self.redis_down_once() as queue:
+            with self.assertRaises(ValidationError) as caught:
+                actions.resume(run, approver)
+            self.assertEqual(caught.exception.messages, [REFUSED])
+            job = run.jobs.get()
+            self.assertEqual((job.status, job.error), ("errored", REFUSED))
+            actions.resume(run, approver)
+        jobs = list(run.jobs.order_by("pk"))
+        self.assertEqual([j.status for j in jobs], ["errored", "pending"])
+        self.assertEqual(queue.taken, [jobs[1]])
+
+    def test_a_job_that_cannot_be_ended_leaves_its_run_failed(self):
+        with (
+            mock.patch("django_rq.get_queue", return_value=FlakyQueue()),
+            mock.patch.object(actions, "end_job", side_effect=RuntimeError("no")),
+            self.assertLogs("alembic_runner.hosting", "ERROR"),
+            self.assertRaises(ValidationError) as caught,
+        ):
+            actions.request_run(self.flow, self.user)
+        self.assertEqual(caught.exception.messages, [REFUSED])
+        run = Run.objects.get(flow=self.flow)
+        self.assertEqual((run.status, run.error), ("failed", REFUSED))
 
     def test_a_refused_action_queues_nothing_and_leaves_no_run(self):
         with (

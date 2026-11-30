@@ -9,6 +9,7 @@ a host's run model carries the fields both apps define: `flow`, `kind`,
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterable
 from contextlib import contextmanager
 from datetime import timedelta
@@ -30,6 +31,8 @@ from .status import (
     failure_status,
     reconcile,
 )
+
+logger = logging.getLogger(__name__)
 
 # a new plan of a flow takes these runs' place.
 SUPERSEDABLE = (RunStatus.AWAITING_APPROVAL.value, RunStatus.APPLY_FAILED.value)
@@ -160,9 +163,10 @@ def queueing(end_job: Callable[[Any, str], None]):
     a run and the job that moves it on commit together, and hands the job to its
     queue once it commits. yields a function to call with each run whose job was
     queued: a hand-off that raises fails those runs with the error, as a failed
-    job would, ends the job each one recorded with `end_job(run, error)`, so no
-    resume or reconcile waits on a job that will never run, and raises the error
-    as an ActionError.
+    job would, and raises the error as an ActionError. after each failure has
+    committed, it ends the job that run recorded with `end_job(run, error)`, so no
+    resume or reconcile waits on a job that will never run. an error there is
+    logged and leaves the run's failure as it is.
 
     the hand-off is seen only when this is the outermost transaction. inside
     another one it happens when that one commits, and its caller gets the error."""
@@ -178,9 +182,12 @@ def queueing(end_job: Callable[[Any, str], None]):
             raise
         message = f"Its job could not be queued: {type(e).__name__}: {e}"
         for run in queued:
-            with transaction.atomic():
-                end_job(locked(run), message)
-                fail(run, message)
+            fail(run, message)
+            try:
+                with transaction.atomic():
+                    end_job(locked(run), message)
+            except Exception:
+                logger.exception("could not end the job of run %s", run.pk)
         raise ActionError(message) from e
 
 

@@ -4,6 +4,7 @@ from alembic_runner import JobState, hosting
 from alembic_runner.hosting import ActionError, move
 from core.choices import JobStatusChoices
 from django.db import transaction
+from django.utils import timezone
 
 from .models import Run, RunKindChoices
 from .settings import setting
@@ -43,10 +44,14 @@ def job_state(run):
 
 
 def end_job(run, error):
-    """mark the last job queued for `run` errored, with `error`, if it never started."""
+    """mark the last job queued for `run` errored, with `error`, if it never started.
+    a plain update, not `Job.terminate()`: that sends `job_end`, whose event rules
+    can raise, and notifies the user, who gets the error from the action anyway."""
     job = run.jobs.order_by("-pk").first()
     if job is not None and JOB_STATES.get(job.status) is JobState.QUEUED:
-        job.terminate(status=JobStatusChoices.STATUS_ERRORED, error=error)
+        run.jobs.filter(pk=job.pk).update(
+            status=JobStatusChoices.STATUS_ERRORED, error=error, completed=timezone.now()
+        )
 
 
 def reconcile(run):
