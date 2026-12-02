@@ -83,8 +83,9 @@ class ApplyRunJob(RunJob):
 
 @system_job(interval=JobIntervalChoices.INTERVAL_HOURLY)
 class ReconcileRunsJob(JobRunner):
-    """end the runs whose job ended or is gone while they waited on it. a run's
-    page and its api detail check the same when they are read."""
+    """end the runs whose job ended or is gone while they waited on it, and drop
+    the input snapshot of runs over for longer than `input_retention_days`. a
+    run's page and its api detail check the first when they are read."""
 
     class Meta:
         name = "alembic reconcile runs"
@@ -93,3 +94,6 @@ class ReconcileRunsJob(JobRunner):
         for run in Run.objects.filter(status__in=sorted(s.value for s in WORKED_ON)):
             if actions.reconcile(run):
                 self.logger.warning(f"run {run.pk}: {run.error}")
+        dropped = actions.drop_inputs()
+        if dropped:
+            self.logger.info(f"dropped the input of {len(dropped)} runs past their retention")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from enum import Enum
 
 
@@ -43,6 +44,10 @@ TRANSITIONS: dict[RunStatus, frozenset[RunStatus]] = {
     # a newer plan for the flow takes that option away.
     RunStatus.APPLY_FAILED: frozenset({RunStatus.APPLYING, RunStatus.SUPERSEDED}),
 }
+
+# a run in one of these is over: no move leaves it. a failed apply is not, it can
+# still resume.
+TERMINAL = frozenset(s for s in RunStatus if s not in TRANSITIONS)
 
 # at most one run per flow is in one of these; hosts enforce it in the database.
 ACTIVE = frozenset(
@@ -104,6 +109,17 @@ def reconcile(
     if current is RunStatus.APPROVED and error:
         return None
     return failure_status(current), _JOB_ENDED[job].format(current.value)
+
+
+def drops_input(
+    current: RunStatus | str, changed: datetime | None, now: datetime, retention_days: int | None
+) -> bool:
+    """whether a run's input snapshot can go: the run is over, and its last change
+    is more than `retention_days` old. `0` or None keeps every input, and a run
+    with no recorded change keeps its own."""
+    if not retention_days or changed is None:
+        return False
+    return RunStatus(current) in TERMINAL and now - changed > timedelta(days=retention_days)
 
 
 class TransitionError(ValueError):

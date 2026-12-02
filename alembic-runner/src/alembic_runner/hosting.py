@@ -5,7 +5,7 @@ stays stdlib-only.
 a host's run model carries the fields both apps define: `flow`, `kind`,
 `status`, `requested_by`, `decided_by`, `decided_at`, `planned_at`,
 `apply_started_at`, `finished_at`, `plan`, `plan_sha256`, `approved_sha256`,
-`error`, `output`."""
+`error`, `output`, `input`, `last_updated`."""
 
 from __future__ import annotations
 
@@ -23,11 +23,13 @@ from .pipeline import Outcome, RunFailed, approved_plan
 from .plan import Plan
 from .status import (
     STARTABLE,
+    TERMINAL,
     WORKED_ON,
     JobState,
     RunStatus,
     TransitionError,
     check_transition,
+    drops_input,
     failure_status,
     reconcile,
 )
@@ -209,6 +211,21 @@ def reconcile_run(run, job_state: Callable[[Any], JobState | str]) -> bool:
         move(current, new, **fields)
     run.refresh_from_db()
     return True
+
+
+def drop_inputs(model, retention_days: int | None) -> list:
+    """empty the input snapshot of each run `drops_input` lets go. `input_entry`
+    and `input_sha256` stay, so the run still names what its plan was made from.
+    returns the runs' primary keys."""
+    if not retention_days:
+        return []
+    now = timezone.now()
+    over = sorted(s.value for s in TERMINAL)
+    runs = model.objects.filter(status__in=over).exclude(input={}).only("status", "last_updated")
+    pks = [run.pk for run in runs if drops_input(run.status, run.last_updated, now, retention_days)]
+    if pks:
+        model.objects.filter(pk__in=pks, status__in=over).update(input={})
+    return pks
 
 
 # jobs

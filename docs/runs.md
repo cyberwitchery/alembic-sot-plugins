@@ -81,6 +81,18 @@ progress finish before upgrading.
 a drift run (`alembic plan --report`) records how the target differs from the
 inventory and never goes to approval.
 
+## input retention
+
+each run keeps a copy of the input its plan was made from, up to 20 MB. with
+`input_retention_days` set, the sweeper above drops that copy from runs that
+are over (no changes, drifted, failed, rejected, superseded, expired, applied
+or stale) and whose last change is older than that many days. a failed apply
+keeps its input while it can still resume. the run keeps the input's SHA-256
+and the name of the file the plan was made from, and its page says the input
+was dropped. nothing reads the input after the plan: approve, apply and resume
+work from the stored plan, and planning again reads the flow's source. unset,
+every input is kept.
+
 ## rest api
 
 both hosts serve the same endpoints under `/api/plugins/alembic/`:
@@ -95,7 +107,8 @@ both hosts serve the same endpoints under `/api/plugins/alembic/`:
   workflow is decided there instead.
 - `POST runs/<id>/resume/`: start an approved run whose target was busy, or
   resume a failed apply. needs `approve` on runs.
-- `GET runs/<id>/`: the run, after the check above.
+- `GET runs/<id>/`: the run, after the check above. `input_dropped` says
+  whether its input went after the retention period.
 - `GET runs/<id>/plan/`: the plan exactly as alembic wrote it.
 
 an action that is not allowed answers `403`; one the run's state does not allow,

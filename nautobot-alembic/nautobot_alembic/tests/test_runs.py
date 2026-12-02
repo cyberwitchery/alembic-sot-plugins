@@ -1,5 +1,6 @@
 import json
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -20,6 +21,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from nautobot.extras.models import GitRepository, Job, JobResult, SecretsGroup
 from nautobot.users.models import ObjectPermission
 
@@ -595,3 +597,41 @@ class HandOffTests(TransactionTestCase):
         self.assertNotEqual(run.job_result, refused)
         self.assertEqual(run.job_result.status, "PENDING")
         self.assertEqual(run_job.apply_async.call_count, 2)
+
+
+RETAINED = {"nautobot_alembic": {**SETTINGS["nautobot_alembic"], "input_retention_days": 90}}
+
+
+class InputRetentionTests(RunTestCase):
+    def finished(self, status, days_ago):
+        run = Run.objects.create(
+            flow=self.flow,
+            kind="plan",
+            status=status,
+            input={"inventory.yaml": INVENTORY},
+            input_entry="inventory.yaml",
+            input_sha256="a" * 64,
+        )
+        changed = timezone.now() - timedelta(days=days_ago)
+        Run.objects.filter(pk=run.pk).update(last_updated=changed)
+        return run
+
+    def test_the_sweeper_drops_the_input_of_a_run_over_for_longer_than_the_retention(self):
+        old, recent = self.finished("applied", 91), self.finished("rejected", 89)
+        resumable = self.finished("apply_failed", 91)
+        with override_settings(PLUGINS_CONFIG=RETAINED):
+            self.job(jobs.ReconcileRuns).run()
+        for run in (old, recent, resumable):
+            run.refresh_from_db()
+        self.assertEqual(old.input, {})
+        self.assertEqual((old.input_entry, old.input_sha256), ("inventory.yaml", "a" * 64))
+        self.assertTrue(old.input_dropped)
+        self.assertEqual(recent.input, {"inventory.yaml": INVENTORY})
+        self.assertEqual(resumable.input, {"inventory.yaml": INVENTORY})
+        self.assertFalse(resumable.input_dropped)
+
+    def test_the_sweeper_keeps_every_input_when_the_retention_is_unset(self):
+        old = self.finished("applied", 9999)
+        self.job(jobs.ReconcileRuns).run()
+        old.refresh_from_db()
+        self.assertEqual(old.input, {"inventory.yaml": INVENTORY})

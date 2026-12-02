@@ -239,3 +239,35 @@ class ReconcileOnReadTests(ViewTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "failed")
         self.assertEqual(response.json()["error"], "Its job is gone; the run was still planning.")
+
+
+class DroppedInputTests(ViewTestCase):
+    def dropped_run(self):
+        run = self.waiting_run()
+        Run.objects.filter(pk=run.pk).update(
+            status="applied", input={}, input_entry="inventory.yaml", input_sha256="a" * 64
+        )
+        return run
+
+    def test_the_run_page_says_the_input_was_dropped(self):
+        run = self.dropped_run()
+        response = self.client_for(self.viewer).get(run.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Dropped after the retention period")
+
+    def test_the_api_detail_says_the_input_was_dropped(self):
+        run = self.dropped_run()
+        response = self.api_for(self.viewer).get(f"/api/plugins/alembic/runs/{run.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIs(response.json().get("input_dropped"), True)
+        self.assertEqual(response.json()["input_sha256"], "a" * 64)
+        kept = self.waiting_run(
+            Flow.objects.create(
+                name="kept",
+                git_repository=self.flow.git_repository,
+                inventory="inventory.yaml",
+                target=self.target,
+            )
+        )
+        response = self.api_for(self.viewer).get(f"/api/plugins/alembic/runs/{kept.pk}/")
+        self.assertIs(response.json().get("input_dropped"), False)

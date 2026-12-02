@@ -26,6 +26,7 @@ PLUGINS_CONFIG = {
         "plugins_dir": "/etc/alembic/plugins",
         "require_distinct_approver": True,
         "plan_ttl_hours": 72,
+        "input_retention_days": 90,
         "run_timeout_seconds": 1800,
         "rust_log": "info",
     },
@@ -48,6 +49,10 @@ PLUGINS_CONFIG = {
 - `plan_ttl_hours`: how long a plan can wait for approval, counted from when it
   was made. approving an older one ends the run `expired`. `0` or `None` lets a
   plan wait forever. default `72`.
+- `input_retention_days`: how long a run that is over keeps the input its plan
+  was made from (each run keeps a copy, up to 20 MB), counted from its last
+  change. the sweeper then drops it; see [runs](runs.md#input-retention). `0` or
+  `None` keeps every input. default `None`.
 - `run_timeout_seconds`: how long one alembic command may run before it is
   killed. the run then fails; an apply that timed out can be resumed. default
   `1800`. netbox's own job timeout (`RQ_DEFAULT_TIMEOUT`) still applies, so keep

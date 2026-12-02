@@ -27,5 +27,8 @@
     {% if object.plan %}
       <tr><th scope="row">Plan file</th><td><a href="{% url 'plugins:nautobot_alembic:run_plan_json' pk=object.pk %}">plan.json</a></td></tr>
     {% endif %}
+    {% if object.input_dropped %}
+      <tr><th scope="row">Input</th><td class="text-muted">Dropped after the retention period</td></tr>
+    {% endif %}
   </table>
 {% endif %}

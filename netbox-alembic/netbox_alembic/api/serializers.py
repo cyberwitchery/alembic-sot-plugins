@@ -82,6 +82,7 @@ class RunSerializer(NetBoxModelSerializer):
     status = ChoiceField(choices=RunStatusChoices, read_only=True)
     requested_by = UserSerializer(nested=True, read_only=True)
     decided_by = UserSerializer(nested=True, read_only=True)
+    input_dropped = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Run
@@ -99,6 +100,7 @@ class RunSerializer(NetBoxModelSerializer):
             "apply_started_at",
             "finished_at",
             "input_sha256",
+            "input_dropped",
             "plan_sha256",
             "approved_sha256",
             "summary",

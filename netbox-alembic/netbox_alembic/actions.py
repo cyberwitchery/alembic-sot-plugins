@@ -14,6 +14,7 @@ QUEUE = "netbox_alembic.alembic"
 __all__ = [
     "ActionError",
     "approve",
+    "drop_inputs",
     "end_job",
     "job_state",
     "move",
@@ -57,6 +58,11 @@ def end_job(run, error):
 def reconcile(run):
     """end `run` if it waits on a job that ended or is gone."""
     return hosting.reconcile_run(run, job_state)
+
+
+def drop_inputs():
+    """drop the input snapshot of runs over for longer than `input_retention_days`."""
+    return hosting.drop_inputs(Run, setting("input_retention_days"))
 
 
 def _queue(queued, job, run, user):

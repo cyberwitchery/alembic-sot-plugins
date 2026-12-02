@@ -287,6 +287,12 @@ class Run(JobsMixin, ChangeLoggedModel):
     def get_absolute_url(self):
         return reverse("plugins:netbox_alembic:run", args=[self.pk])
 
+    @property
+    def input_dropped(self):
+        """the input snapshot went after the retention period; `input_entry` and
+        `input_sha256` still name it."""
+        return bool(self.input_sha256) and not self.input
+
     def get_status_color(self):
         return RunStatusChoices.colors.get(self.status)
 

@@ -259,6 +259,12 @@ class Run(ApprovableModelMixin, ChangeLoggedModel, BaseModel):
             return reverse("plugins-api:nautobot_alembic-api:run-detail", args=[self.pk])
         return reverse("plugins:nautobot_alembic:run", args=[self.pk])
 
+    @property
+    def input_dropped(self):
+        """the input snapshot went after the retention period; `input_entry` and
+        `input_sha256` still name it."""
+        return bool(self.input_sha256) and not self.input
+
     # approval workflows (nautobot.extras.models.approvals). the run's own state
     # moves through `actions`, which also covers runs no workflow applies to.
 

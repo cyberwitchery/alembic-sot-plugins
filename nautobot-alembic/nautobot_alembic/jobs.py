@@ -104,19 +104,26 @@ class ApplyRun(RunJob):
 
 
 class ReconcileRuns(Job):
-    """end the runs whose job ended or is gone while they waited on it. a run's
-    page and its api detail check the same when they are read; schedule this job
-    to sweep the rest."""
+    """end the runs whose job ended or is gone while they waited on it, and drop
+    the input snapshot of runs over for longer than `input_retention_days`. a
+    run's page and its api detail check the first when they are read; schedule
+    this job to sweep the rest."""
 
     class Meta:
         name = "Alembic reconcile runs"
-        description = "End the runs whose job ended or is gone while they waited on it."
+        description = (
+            "End the runs whose job ended or is gone while they waited on it, and drop "
+            "the input of runs over for longer than the input retention."
+        )
         has_sensitive_variables = False
 
     def run(self):
         for run in Run.objects.filter(status__in=sorted(s.value for s in WORKED_ON)):
             if actions.reconcile(run):
                 self.logger.warning(f"run {run.pk}: {run.error}")
+        dropped = actions.drop_inputs()
+        if dropped:
+            self.logger.info(f"dropped the input of {len(dropped)} runs past their retention")
 
 
 register_jobs(PlanRun, ApplyRun, ReconcileRuns)
