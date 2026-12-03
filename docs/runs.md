@@ -87,9 +87,12 @@ each run keeps a copy of the input its plan was made from, up to 20 MB. with
 `input_retention_days` set, the sweeper above drops that copy from runs that are
 over (no changes, drifted, failed, rejected, superseded, expired, applied or
 stale) and whose last change is older than that many days. the host's change log
-keeps no copy of its own: a run's change records leave the input out, and those
-written by earlier versions keep theirs until the host's `CHANGELOG_RETENTION`
-expires them. a failed apply keeps its input while it can still resume. the run
+keeps no copy of its own: a run's change records leave the input out. records
+written by earlier versions keep theirs until the host deletes them: on netbox
+its daily housekeeping, after `CHANGELOG_RETENTION` days (with
+`CHANGELOG_RETAIN_CREATE_LAST_UPDATE` on, it keeps a run's create and latest
+update record), on nautobot the *Logs Cleanup* job, when an admin runs or
+schedules it. a failed apply keeps its input while it can still resume. the run
 keeps the input's SHA-256 and the name of the file the plan was made from, and
 its page says the input was dropped. nothing reads the input after the plan:
 approve, apply and resume work from the stored plan, and planning again reads
