@@ -287,6 +287,17 @@ class Run(JobsMixin, ChangeLoggedModel):
     def get_absolute_url(self):
         return reverse("plugins:netbox_alembic:run", args=[self.pk])
 
+    @property
+    def input_dropped(self):
+        """the input snapshot went after the retention period; `input_entry` and
+        `input_sha256` still name it."""
+        return bool(self.input_sha256) and not self.input
+
+    def serialize_object(self, exclude=None):
+        # the change log keeps what this returns until CHANGELOG_RETENTION, so the
+        # input stays out of it: input_retention_days decides how long that lives.
+        return super().serialize_object(exclude=[*(exclude or ()), "input"])
+
     def get_status_color(self):
         return RunStatusChoices.colors.get(self.status)
 

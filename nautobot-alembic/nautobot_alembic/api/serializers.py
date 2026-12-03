@@ -3,6 +3,7 @@ from nautobot.apps.api import (
     NautobotModelSerializer,
     TaggedModelSerializerMixin,
 )
+from rest_framework import serializers
 
 from ..models import Backend, Flow, Run
 
@@ -20,6 +21,8 @@ class FlowSerializer(TaggedModelSerializerMixin, NautobotModelSerializer):
 
 
 class RunSerializer(BaseModelSerializer):
+    input_dropped = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = Run
         exclude = ("input", "plan", "output")

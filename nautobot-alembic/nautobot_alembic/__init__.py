@@ -21,6 +21,8 @@ class AlembicConfig(NautobotAppConfig):
         "plugins_dir": None,
         "require_distinct_approver": True,
         "plan_ttl_hours": 72,
+        # days a finished run keeps its input snapshot; unset keeps it forever.
+        "input_retention_days": None,
         "run_timeout_seconds": 1800,
         "rust_log": None,
     }

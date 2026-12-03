@@ -3,6 +3,7 @@ import json
 import stat
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from alembic_runner import (
@@ -10,6 +11,7 @@ from alembic_runner import (
     BUILTIN_KINDS,
     CONFIG_KEYS,
     STARTABLE,
+    TERMINAL,
     TOKEN_ENV,
     TRANSITIONS,
     WORKED_ON,
@@ -26,6 +28,7 @@ from alembic_runner import (
     Workspace,
     WorkspaceError,
     check_transition,
+    drops_input,
     failure_status,
     plugin_names,
     reconcile,
@@ -72,6 +75,25 @@ class StatusTests(unittest.TestCase):
             for new in RunStatus:
                 with self.assertRaises(TransitionError):
                     check_transition(status, new)
+
+    def test_the_terminal_states_are_the_final_ones(self):
+        self.assertEqual(TERMINAL, {RunStatus(s) for s in FINAL})
+
+    def test_a_run_over_for_longer_than_the_retention_drops_its_input(self):
+        now = datetime(2026, 12, 2, tzinfo=timezone.utc)
+        old, recent = now - timedelta(days=91), now - timedelta(days=89)
+        for status in FINAL:
+            self.assertTrue(drops_input(status, old, now, 90))
+            self.assertFalse(drops_input(status, recent, now, 90))
+        for status in set(RunStatus) - TERMINAL:
+            self.assertFalse(drops_input(status, old, now, 90))
+        self.assertFalse(drops_input(RunStatus.APPLY_FAILED, old, now, 90))
+        self.assertFalse(drops_input(RunStatus.APPLIED, None, now, 90))
+
+    def test_an_unset_retention_keeps_every_input(self):
+        now = datetime(2026, 12, 2, tzinfo=timezone.utc)
+        for retention in (None, 0):
+            self.assertFalse(drops_input("applied", now - timedelta(days=9999), now, retention))
 
     def test_resume_after_failed_apply(self):
         self.assertEqual(

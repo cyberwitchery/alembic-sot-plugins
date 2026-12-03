@@ -31,6 +31,9 @@
     {% if object.plan %}
       <tr><th scope="row">{% trans "Plan file" %}</th><td><a href="{% url 'plugins:netbox_alembic:run_plan_json' pk=object.pk %}">plan.json</a></td></tr>
     {% endif %}
+    {% if object.input_dropped %}
+      <tr><th scope="row">{% trans "Input" %}</th><td class="text-muted">{% trans "Dropped after the retention period" %}</td></tr>
+    {% endif %}
   </table>
   {% endif %}
 {% endblock panel_content %}

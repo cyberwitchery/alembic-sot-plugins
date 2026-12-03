@@ -750,3 +750,44 @@ class HandOffTests(TransactionTestCase):
         ):
             actions.request_run(self.flow, self.user)
         self.assertFalse(Run.objects.exists())
+
+
+RETAINED = {"netbox_alembic": {**PLUGIN_SETTINGS["netbox_alembic"], "input_retention_days": 90}}
+
+
+class InputRetentionTests(RunTestCase):
+    def finished(self, status, days_ago):
+        run = Run.objects.create(
+            flow=self.flow,
+            kind="plan",
+            status=status,
+            input={"inventory.yaml": INVENTORY},
+            input_entry="inventory.yaml",
+            input_sha256="a" * 64,
+        )
+        changed = timezone.now() - timedelta(days=days_ago)
+        Run.objects.filter(pk=run.pk).update(last_updated=changed)
+        return run
+
+    def sweep(self):
+        ReconcileRunsJob(SimpleNamespace(log=lambda record: None)).run()
+
+    def test_the_sweeper_drops_the_input_of_a_run_over_for_longer_than_the_retention(self):
+        old, recent = self.finished("applied", 91), self.finished("rejected", 89)
+        resumable = self.finished("apply_failed", 91)
+        with override_settings(PLUGINS_CONFIG=RETAINED):
+            self.sweep()
+        for run in (old, recent, resumable):
+            run.refresh_from_db()
+        self.assertEqual(old.input, {})
+        self.assertEqual((old.input_entry, old.input_sha256), ("inventory.yaml", "a" * 64))
+        self.assertTrue(old.input_dropped)
+        self.assertEqual(recent.input, {"inventory.yaml": INVENTORY})
+        self.assertEqual(resumable.input, {"inventory.yaml": INVENTORY})
+        self.assertFalse(resumable.input_dropped)
+
+    def test_the_sweeper_keeps_every_input_when_the_retention_is_unset(self):
+        old = self.finished("applied", 9999)
+        self.sweep()
+        old.refresh_from_db()
+        self.assertEqual(old.input, {"inventory.yaml": INVENTORY})

@@ -82,6 +82,11 @@ def reconcile(run):
     return hosting.reconcile_run(run, job_state)
 
 
+def drop_inputs():
+    """drop the input snapshot of runs over for longer than `input_retention_days`."""
+    return hosting.drop_inputs(Run, setting("input_retention_days"))
+
+
 def refusal(run, user):
     """why `user` may not approve `run` with the app's own action, or None."""
     return hosting.refusal(
