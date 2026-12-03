@@ -1,11 +1,6 @@
 """run bookkeeping the host apps share: moves, locks, approval checks and the job
-wrapper. it needs django, so only the host apps import it; the rest of the core
-stays stdlib-only.
-
-a host's run model carries the fields both apps define: `flow`, `kind`,
-`status`, `requested_by`, `decided_by`, `decided_at`, `planned_at`,
-`apply_started_at`, `finished_at`, `plan`, `plan_sha256`, `approved_sha256`,
-`error`, `output`, `input`, `last_updated`."""
+wrapper. a host's run model is an `AbstractRun` (see `models`), with the
+`last_updated` its host's change-logged base brings."""
 
 from __future__ import annotations
 
@@ -19,9 +14,9 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from .pipeline import Outcome, RunFailed, approved_plan
-from .plan import Plan
-from .status import (
+from ..pipeline import Outcome, RunFailed, approved_plan
+from ..plan import Plan
+from ..status import (
     STARTABLE,
     TERMINAL,
     WORKED_ON,

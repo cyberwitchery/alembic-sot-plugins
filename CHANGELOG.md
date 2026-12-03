@@ -20,6 +20,7 @@
 - nautobot: a partial api update of a backend, such as a `PATCH` of its description, no longer fails validation
 - a backend of a plugin named `external` that sets config, or on nautobot a secrets group, is refused when saved, as for any other plugin. both used to be accepted and then ignored by every run. `alembic-runner` drops the leftover `external` kind and `Backend.command`, and exports `BUILTIN_KINDS` in place of `KINDS`
 - `alembic-runner` no longer has `TERMINAL`, `Plan.has_deletes` or `ApplyReport.resumed_count`
+- `alembic-runner`'s django code is its own layer, `alembic_runner.django`, installed with the `django` extra: `hosting` is now `alembic_runner.django.hosting`, and `alembic_runner.django.models.AbstractRun` holds the run fields both hosts' run models share. the rest of `alembic-runner` is stdlib-only (#9)
 
 ## [0.3.0] - 2026-10-26
 

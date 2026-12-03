@@ -15,8 +15,8 @@ from alembic_runner import (
     Plan,
     PlanOutcome,
     Workspace,
-    hosting,
 )
+from alembic_runner.django import hosting
 from core.events import JOB_COMPLETED
 from core.models import DataFile, DataSource, Job, ObjectType
 from django.contrib.contenttypes.models import ContentType
@@ -31,7 +31,7 @@ from users.models import ObjectPermission, User
 
 from netbox_alembic import AlembicConfig, actions, settings
 from netbox_alembic.jobs import ApplyRunJob, PlanRunJob, ReconcileRunsJob
-from netbox_alembic.models import Backend, Flow, Run
+from netbox_alembic.models import Backend, Flow, Run, RunKindChoices, RunStatusChoices
 
 # an alembic plugins directory, as an admin would install it. one plugin has the
 # name the runner's old external kind had.
@@ -527,6 +527,19 @@ class FlowValidationTests(TestCase):
         flow.full_clean()
 
 
+class RunModelTests(TestCase):
+    def test_the_shared_flow_field_names_this_apps_flow(self):
+        self.assertIs(Run._meta.get_field("flow").related_model, Flow)
+
+    def test_the_shared_choices_show_what_the_choice_sets_show(self):
+        for name, choices in (("kind", RunKindChoices), ("status", RunStatusChoices)):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    [(value, str(label)) for value, label in Run._meta.get_field(name).choices],
+                    [(value, str(label)) for value, label in choices],
+                )
+
+
 class ReconcileTests(RunTestCase):
     def test_a_run_whose_job_is_queued_or_running_stays(self):
         run = self.request()
@@ -736,7 +749,7 @@ class HandOffTests(TransactionTestCase):
         with (
             mock.patch("django_rq.get_queue", return_value=FlakyQueue()),
             mock.patch.object(actions, "end_job", side_effect=RuntimeError("no")),
-            self.assertLogs("alembic_runner.hosting", "ERROR"),
+            self.assertLogs("alembic_runner.django.hosting", "ERROR"),
             self.assertRaises(ValidationError) as caught,
         ):
             actions.request_run(self.flow, self.user)

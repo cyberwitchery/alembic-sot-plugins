@@ -25,7 +25,7 @@ class RunStatus(str, Enum):
 
 TRANSITIONS: dict[RunStatus, frozenset[RunStatus]] = {
     RunStatus.PENDING: frozenset({RunStatus.PLANNING, RunStatus.FAILED, RunStatus.SUPERSEDED}),
-    # an edit to the flow supersedes a run before it applies; see hosting.EDIT_SUPERSEDES.
+    # an edit to the flow supersedes a run before it applies; see django.hosting.EDIT_SUPERSEDES.
     RunStatus.PLANNING: frozenset(
         {
             RunStatus.NO_CHANGES,

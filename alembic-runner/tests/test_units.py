@@ -1,6 +1,8 @@
 import hashlib
 import json
 import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -311,6 +313,20 @@ class WorkspaceTests(unittest.TestCase):
         path = self.ws.write_backend_config("3", "target", {"backend": "netbox"})
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
         self.assertEqual(json.loads(path.read_text()), {"backend": "netbox"})
+
+
+class StdlibOnlyTests(unittest.TestCase):
+    def test_everything_but_the_django_layer_imports_without_django(self):
+        code = (
+            "import importlib, pkgutil, sys\n"
+            "sys.modules['django'] = None\n"
+            "import alembic_runner\n"
+            "for module in pkgutil.iter_modules(alembic_runner.__path__):\n"
+            "    if module.name != 'django':\n"
+            "        importlib.import_module('alembic_runner.' + module.name)\n"
+        )
+        result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":
