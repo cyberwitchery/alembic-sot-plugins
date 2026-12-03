@@ -13,8 +13,8 @@ from alembic_runner import (
     Plan,
     PlanOutcome,
     Workspace,
-    hosting,
 )
+from alembic_runner.django import hosting
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -26,7 +26,7 @@ from nautobot.extras.models import GitRepository, Job, JobResult, SecretsGroup
 from nautobot.users.models import ObjectPermission
 
 from nautobot_alembic import actions, jobs, settings
-from nautobot_alembic.models import Backend, Flow, Run
+from nautobot_alembic.models import Backend, Flow, Run, RunKindChoices, RunStatusChoices
 
 User = get_user_model()
 # the real enqueue, before a test patches it.
@@ -418,6 +418,19 @@ def record_job(run, status):
     return result
 
 
+class RunModelTests(TestCase):
+    def test_the_shared_flow_field_names_this_apps_flow(self):
+        self.assertIs(Run._meta.get_field("flow").related_model, Flow)
+
+    def test_the_shared_choices_show_what_the_choice_sets_show(self):
+        for name, choices in (("kind", RunKindChoices), ("status", RunStatusChoices)):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    [(value, str(label)) for value, label in Run._meta.get_field(name).choices],
+                    [(value, str(label)) for value, label in choices],
+                )
+
+
 class ReconcileTests(RunTestCase):
     def request(self):
         with self.captureOnCommitCallbacks(execute=True):
@@ -572,7 +585,7 @@ class HandOffTests(TransactionTestCase):
         with (
             self.flaky_celery(),
             mock.patch.object(actions, "end_job", side_effect=RuntimeError("no")),
-            self.assertLogs("alembic_runner.hosting", "ERROR"),
+            self.assertLogs("alembic_runner.django.hosting", "ERROR"),
             self.assertRaises(ValidationError) as caught,
         ):
             actions.request_run(self.flow, self.user)

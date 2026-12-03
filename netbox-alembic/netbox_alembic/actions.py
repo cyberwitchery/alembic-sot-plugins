@@ -1,7 +1,8 @@
 """what a user can do to a run. views and the rest api both go through here."""
 
-from alembic_runner import JobState, hosting
-from alembic_runner.hosting import ActionError, move
+from alembic_runner import JobState
+from alembic_runner.django import hosting
+from alembic_runner.django.hosting import ActionError, move
 from core.choices import JobStatusChoices
 from django.db import transaction
 from django.utils import timezone

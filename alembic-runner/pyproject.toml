@@ -26,6 +26,8 @@ Repository = "https://github.com/cyberwitchery/alembic-sot-plugins"
 "alembic (core)" = "https://github.com/cyberwitchery/alembic"
 
 [project.optional-dependencies]
+# the django layer, `alembic_runner.django`, that the host apps share.
+django = ["django>=5.2"]
 dev = ["alembic-adapter-sdk", "coverage[toml]", "ruff"]
 
 [tool.hatch.build.targets.wheel]
@@ -42,8 +44,8 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.coverage.run]
 source = ["alembic_runner"]
 branch = true
-# hosting needs django, which only the host suites install; they cover it.
-omit = ["*/alembic_runner/hosting.py"]
+# the django layer needs django, which only the host suites install; they cover it.
+omit = ["*/alembic_runner/django/*"]
 
 [tool.coverage.report]
 fail_under = 86

@@ -1,5 +1,6 @@
-from alembic_runner import ACTIVE, BUILTIN_KINDS, CONFIG_KEYS, RunStatus, hosting
-from django.conf import settings
+from alembic_runner import ACTIVE, BUILTIN_KINDS, CONFIG_KEYS, RunStatus
+from alembic_runner.django import hosting
+from alembic_runner.django.models import AbstractRun
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import Q
@@ -187,46 +188,9 @@ class Flow(PrimaryModel):
 
 
 @extras_features("graphql", "webhooks")
-class Run(ApprovableModelMixin, ChangeLoggedModel, BaseModel):
+class Run(ApprovableModelMixin, ChangeLoggedModel, BaseModel, AbstractRun):
     """one plan of a flow, and at most one apply of it."""
 
-    flow = models.ForeignKey(to=Flow, on_delete=models.PROTECT, related_name="runs")
-    kind = models.CharField(max_length=10, choices=RunKindChoices, default=RunKindChoices.PLAN)
-    status = models.CharField(
-        max_length=30, choices=RunStatusChoices, default=RunStatus.PENDING.value
-    )
-    # the first user field: nautobot's approval workflow names it as the requester.
-    requested_by = models.ForeignKey(
-        to=settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="+",
-    )
-    decided_by = models.ForeignKey(
-        to=settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="+",
-    )
-    decided_at = models.DateTimeField(null=True, blank=True)
-    planned_at = models.DateTimeField(null=True, blank=True)
-    apply_started_at = models.DateTimeField(null=True, blank=True)
-    finished_at = models.DateTimeField(null=True, blank=True)
-    input = models.JSONField(default=dict, blank=True, editable=False)
-    input_entry = models.CharField(max_length=500, blank=True, editable=False)
-    input_sha256 = models.CharField(verbose_name="input SHA-256", max_length=64, blank=True)
-    # the plan is kept as the bytes alembic wrote: the approval covers their hash.
-    plan = models.TextField(blank=True, editable=False)
-    plan_sha256 = models.CharField(verbose_name="plan SHA-256", max_length=64, blank=True)
-    approved_sha256 = models.CharField(verbose_name="approved SHA-256", max_length=64, blank=True)
-    summary = models.JSONField(default=dict, blank=True)
-    drift_report = models.JSONField(null=True, blank=True)
-    apply_report = models.JSONField(null=True, blank=True)
-    alembic_version = models.CharField(max_length=30, blank=True)
-    error = models.TextField(blank=True)
-    output = models.TextField(blank=True, editable=False)
     # the last job queued for the run, recorded with the move that queued it.
     job_result = models.ForeignKey(
         to="extras.JobResult",
@@ -262,12 +226,6 @@ class Run(ApprovableModelMixin, ChangeLoggedModel, BaseModel):
         if api:
             return reverse("plugins-api:nautobot_alembic-api:run-detail", args=[self.pk])
         return reverse("plugins:nautobot_alembic:run", args=[self.pk])
-
-    @property
-    def input_dropped(self):
-        """the input snapshot went after the retention period; `input_entry` and
-        `input_sha256` still name it."""
-        return bool(self.input_sha256) and not self.input
 
     def to_objectchange(self, action, *, object_data_exclude=None, **kwargs):
         # the change log keeps object_data until the Logs Cleanup job deletes it, so

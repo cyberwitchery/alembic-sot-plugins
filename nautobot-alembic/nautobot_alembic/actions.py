@@ -1,8 +1,9 @@
 """what a user can do to a run. views, the rest api and the approval workflow
 hooks all go through here."""
 
-from alembic_runner import JobState, RunStatus, hosting
-from alembic_runner.hosting import ActionError, move
+from alembic_runner import JobState, RunStatus
+from alembic_runner.django import hosting
+from alembic_runner.django.hosting import ActionError, move
 from django.db import transaction
 from django.utils import timezone
 

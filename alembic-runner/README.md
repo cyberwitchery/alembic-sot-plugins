@@ -11,12 +11,13 @@ it is installed as a dependency of
 [netbox-alembic](https://pypi.org/project/netbox-alembic/) and
 [nautobot-alembic](https://pypi.org/project/nautobot-alembic/). it needs python
 3.10+ and an `alembic` binary in `SUPPORTED` (`>= 0.13, < 0.14`). everything
-but `hosting` is stdlib-only.
+but the django layer, `alembic_runner.django`, is stdlib-only; the `django`
+extra installs what that layer needs.
 
 ## modules
 
 the package root re-exports `runner`, `backend`, `plan`, `status` and
-`workspace`; `pipeline`, `review` and `hosting` are imported by name.
+`workspace`; `pipeline`, `review` and the django layer are imported by name.
 
 - `runner`: `Runner` runs one cli command in a flow's directory (`plan`,
   `import_`, `map`, `apply`, `drift`) and returns an outcome with what alembic
@@ -35,5 +36,7 @@ the package root re-exports `runner`, `backend`, `plan`, `status` and
   `snapshot`, `plan_run`, `apply_run`.
 - `review`: what a run's review page shows: ops grouped for reading, drift rows,
   and the names behind the uids they reference.
-- `hosting`: the run bookkeeping both hosts share: moves, locks, approval checks
-  and the job wrapper. it imports django, so only the host apps import it.
+- `django.hosting`: the run bookkeeping both hosts share: moves, locks, approval
+  checks and the job wrapper.
+- `django.models`: `AbstractRun`, the run fields both hosts' run models share.
+  a host's `Run` inherits it and adds what only that host has.

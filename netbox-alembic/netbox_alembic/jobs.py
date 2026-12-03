@@ -1,6 +1,7 @@
 """background jobs that run alembic. they run on the plugin's own queue."""
 
-from alembic_runner import WORKED_ON, RunnerError, RunStatus, WorkspaceError, hosting
+from alembic_runner import WORKED_ON, RunnerError, RunStatus, WorkspaceError
+from alembic_runner.django import hosting
 from alembic_runner.pipeline import apply_run, plan_run, snapshot
 from core.choices import JobIntervalChoices
 from core.models import DataFile

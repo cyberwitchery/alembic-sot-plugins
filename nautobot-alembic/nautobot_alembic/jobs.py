@@ -3,7 +3,8 @@
 import os
 from pathlib import Path
 
-from alembic_runner import WORKED_ON, RunnerError, RunStatus, WorkspaceError, hosting
+from alembic_runner import WORKED_ON, RunnerError, RunStatus, WorkspaceError
+from alembic_runner.django import hosting
 from alembic_runner.pipeline import apply_run, plan_run, snapshot
 from django.utils import timezone
 from nautobot.apps.jobs import Job, StringVar, register_jobs
