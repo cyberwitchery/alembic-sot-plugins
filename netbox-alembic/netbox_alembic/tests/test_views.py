@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from alembic_runner import Plan, RunStatus
-from core.models import DataSource
+from core.models import DataSource, ObjectChange
 from django.contrib.contenttypes.models import ContentType
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -256,3 +256,23 @@ class DroppedInputTests(ViewTestCase):
         )
         response = self.api_for(self.viewer).get(f"/api/plugins/alembic/runs/{kept.pk}/")
         self.assertIs(response.json().get("input_dropped"), False)
+
+    def test_the_change_log_leaves_the_input_out(self):
+        run = self.waiting_run()
+        Run.objects.filter(pk=run.pk).update(
+            input={"inventory.yaml": "objects: []\n"},
+            input_entry="inventory.yaml",
+            input_sha256="a" * 64,
+        )
+        url = reverse("plugins:netbox_alembic:run_approve", args=[run.pk])
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client_for(self.approver).post(url)
+        changes = ObjectChange.objects.filter(
+            changed_object_type=ContentType.objects.get_for_model(Run), changed_object_id=run.pk
+        )
+        self.assertTrue(changes)
+        for change in changes:
+            self.assertNotIn("input", change.prechange_data or {})
+            self.assertNotIn("input", change.postchange_data)
+            self.assertEqual(change.postchange_data["input_sha256"], "a" * 64)
+            self.assertEqual(change.postchange_data["status"], "approved")

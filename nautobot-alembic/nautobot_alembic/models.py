@@ -265,6 +265,12 @@ class Run(ApprovableModelMixin, ChangeLoggedModel, BaseModel):
         `input_sha256` still name it."""
         return bool(self.input_sha256) and not self.input
 
+    def to_objectchange(self, action, *, object_data_exclude=None, **kwargs):
+        # the change log keeps object_data until CHANGELOG_RETENTION, so the input
+        # stays out of it: input_retention_days decides how long that lives.
+        exclude = [*(object_data_exclude or ()), "input"]
+        return super().to_objectchange(action, object_data_exclude=exclude, **kwargs)
+
     # approval workflows (nautobot.extras.models.approvals). the run's own state
     # moves through `actions`, which also covers runs no workflow applies to.
 

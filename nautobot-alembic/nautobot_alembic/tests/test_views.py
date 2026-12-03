@@ -12,7 +12,7 @@ from django.contrib.messages import get_messages
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from nautobot.extras.models import GitRepository
+from nautobot.extras.models import GitRepository, ObjectChange
 from nautobot.users.models import ObjectPermission
 from rest_framework.test import APIClient
 
@@ -271,3 +271,24 @@ class DroppedInputTests(ViewTestCase):
         )
         response = self.api_for(self.viewer).get(f"/api/plugins/alembic/runs/{kept.pk}/")
         self.assertIs(response.json().get("input_dropped"), False)
+
+    def test_the_change_log_leaves_the_input_out(self):
+        run = self.waiting_run()
+        Run.objects.filter(pk=run.pk).update(
+            input={"inventory.yaml": "objects: []\n"},
+            input_entry="inventory.yaml",
+            input_sha256="a" * 64,
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client_for(self.approver).post(
+                reverse("plugins:nautobot_alembic:run_approve", args=[run.pk])
+            )
+        changes = ObjectChange.objects.filter(
+            changed_object_type=ContentType.objects.get_for_model(Run), changed_object_id=run.pk
+        )
+        self.assertTrue(changes)
+        for change in changes:
+            self.assertNotIn("input", change.object_data)
+            self.assertNotIn("input", change.object_data_v2)
+            self.assertEqual(change.object_data["input_sha256"], "a" * 64)
+            self.assertEqual(change.object_data["status"], "approved")
