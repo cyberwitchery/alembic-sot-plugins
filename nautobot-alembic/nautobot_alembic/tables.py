@@ -62,6 +62,7 @@ class RunTable(BaseTable):
     pk = ToggleColumn()
     run = tables.Column(accessor="pk", linkify=True, verbose_name="Run", orderable=False)
     flow = tables.Column(linkify=True)
+    kind = ChoiceFieldColumn()
     status = ChoiceFieldColumn()
     requested_by = tables.Column()
     decided_by = tables.Column()

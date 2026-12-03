@@ -22,6 +22,7 @@ class RunKindChoices(ChoiceSet):
     PLAN = "plan"
     DRIFT = "drift"
     CHOICES = ((PLAN, "Plan"), (DRIFT, "Drift report"))
+    CSS_CLASSES = {PLAN: "primary", DRIFT: "secondary"}
 
 
 class RunStatusChoices(ChoiceSet):
@@ -153,7 +154,7 @@ class Flow(PrimaryModel):
     state_key = models.CharField(
         max_length=100,
         blank=True,
-        help_text="Workspace for PostgreSQL state. Defaults to flow-<id>.",
+        help_text="Workspace for PostgreSQL state. Defaults to flow- followed by the flow's ID.",
     )
     description = models.CharField(max_length=CHARFIELD_MAX_LENGTH, blank=True)
 
@@ -250,6 +251,9 @@ class Run(ApprovableModelMixin, ChangeLoggedModel, BaseModel):
 
     def __str__(self):
         return f"{self.flow} #{str(self.pk)[:8]}"
+
+    def get_kind_class(self):
+        return RunKindChoices.CSS_CLASSES.get(self.kind, "secondary")
 
     def get_status_class(self):
         return RunStatusChoices.CSS_CLASSES.get(self.status, "secondary")

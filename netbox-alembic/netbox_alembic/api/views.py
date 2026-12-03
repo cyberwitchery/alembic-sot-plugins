@@ -22,13 +22,13 @@ class ActionPermissions(TokenPermissions):
     perms_map = {**TokenPermissions.perms_map, "POST": ["%(app_label)s.view_%(model_name)s"]}
 
 
-def _act(request, fn, *args):
+def _act(fn, *args):
     try:
-        return fn(*args)
+        return fn(*args), None
     except DjangoPermissionDenied as e:
         raise PermissionDenied(str(e)) from e
     except ValidationError as e:
-        return Response({"detail": " ".join(e.messages)}, status=status.HTTP_409_CONFLICT)
+        return None, Response({"detail": " ".join(e.messages)}, status=status.HTTP_409_CONFLICT)
 
 
 class BackendViewSet(NetBoxModelViewSet):
@@ -46,14 +46,14 @@ class FlowViewSet(NetBoxModelViewSet):
     def plan(self, request, pk):
         """start a plan (or, with `{"kind": "drift"}`, a drift report) for this flow."""
         if not request.user.has_perm("netbox_alembic.add_run"):
-            raise PermissionDenied("you may not start runs")
+            raise PermissionDenied("You may not start runs.")
         flow = get_object_or_404(Flow.objects.restrict(request.user, "view"), pk=pk)
         kind = request.data.get("kind", RunKindChoices.PLAN)
         if kind not in (RunKindChoices.PLAN, RunKindChoices.DRIFT):
-            return Response({"detail": "unknown run kind"}, status=status.HTTP_400_BAD_REQUEST)
-        run = _act(request, actions.request_run, flow, request.user, kind)
-        if isinstance(run, Response):
-            return run
+            return Response({"detail": "Unknown run kind."}, status=status.HTTP_400_BAD_REQUEST)
+        run, refused = _act(actions.request_run, flow, request.user, kind)
+        if refused:
+            return refused
         data = serializers.RunSerializer(run, context={"request": request}).data
         return Response(data, status=status.HTTP_202_ACCEPTED)
 
@@ -72,9 +72,9 @@ class RunViewSet(NetBoxReadOnlyModelViewSet):
         # the viewset restricts its queryset by the method (POST reads as "add");
         # an action only needs the run to be visible.
         run = get_object_or_404(Run.objects.restrict(request.user, "view"), pk=pk)
-        result = _act(request, fn, run, request.user)
-        if isinstance(result, Response):
-            return result
+        result, refused = _act(fn, run, request.user)
+        if refused:
+            return refused
         data = serializers.RunSerializer(result, context={"request": request}).data
         return Response(data, status=code)
 

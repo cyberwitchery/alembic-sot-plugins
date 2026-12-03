@@ -19,7 +19,13 @@ class BackendFilterSet(NautobotFilterSet):
 
 
 class FlowFilterSet(NautobotFilterSet):
-    q = SearchFilter(filter_predicates={"name": "icontains", "inventory": "icontains"})
+    q = SearchFilter(
+        filter_predicates={
+            "name": "icontains",
+            "description": "icontains",
+            "inventory": "icontains",
+        }
+    )
     target = NaturalKeyOrPKMultipleChoiceFilter(
         queryset=Backend.objects.all(), to_field_name="name"
     )
