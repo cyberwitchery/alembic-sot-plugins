@@ -40,3 +40,10 @@ the package root re-exports `runner`, `backend`, `plan`, `status` and
   checks and the job wrapper.
 - `django.models`: `AbstractRun`, the run fields both hosts' run models share.
   a host's `Run` inherits it and adds what only that host has.
+- `django.api`: the rest api both hosts serve for runs. `viewset_mixins` gives
+  a host's flow viewset its `plan` action and its run viewset the detail,
+  `approve`, `reject`, `resume` and the plan file, from the host's token
+  permissions, actions module and run serializer.
+- `django.pages`: `run_context`, what a run's page shows beside its fields:
+  whether it is busy, its output, ops and drift rows, and what the viewer may
+  do with it.

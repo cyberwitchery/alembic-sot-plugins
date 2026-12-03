@@ -26,8 +26,10 @@ Repository = "https://github.com/cyberwitchery/alembic-sot-plugins"
 "alembic (core)" = "https://github.com/cyberwitchery/alembic"
 
 [project.optional-dependencies]
-# the django layer, `alembic_runner.django`, that the host apps share.
-django = ["django>=5.2"]
+# the django layer, `alembic_runner.django`, that the host apps share. both hosts
+# bring django and django rest framework; the bounds are the lowest the dev
+# stacks run.
+django = ["django>=5.2", "djangorestframework>=3.17"]
 dev = ["alembic-adapter-sdk", "coverage[toml]", "ruff"]
 
 [tool.hatch.build.targets.wheel]
