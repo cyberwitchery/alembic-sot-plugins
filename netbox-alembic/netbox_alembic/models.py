@@ -98,15 +98,26 @@ class Backend(NetBoxModel):
         if unknown:
             raise ValidationError(
                 {
-                    "config": _("A {kind} backend cannot set {keys}; it takes {allowed}").format(
+                    "config": _("A {kind} backend cannot set {keys}; it takes {allowed}.").format(
                         kind=self.kind,
                         keys=", ".join(sorted(unknown)),
                         allowed=", ".join(sorted(allowed)),
                     )
                 }
             )
-        if self.credential and self.credential not in setting("credentials"):
+        if not self.credential:
+            return
+        credentials = setting("credentials")
+        if self.credential not in credentials:
             raise ValidationError({"credential": _("No credential by that name in settings.")})
+        if self.kind not in BUILTIN_KINDS and "token" in credentials[self.credential]:
+            raise ValidationError(
+                {
+                    "credential": _(
+                        "A plugin backend's credential sets variables with env, not a token."
+                    )
+                }
+            )
 
 
 class Flow(NetBoxModel):
@@ -166,7 +177,7 @@ class Flow(NetBoxModel):
         verbose_name=_("state key"),
         max_length=100,
         blank=True,
-        help_text=_("Workspace for PostgreSQL state. Defaults to flow-7 for flow 7."),
+        help_text=_("Workspace for PostgreSQL state. Defaults to flow- followed by the flow's ID."),
     )
     description = models.CharField(verbose_name=_("description"), max_length=200, blank=True)
     comments = models.TextField(verbose_name=_("comments"), blank=True)

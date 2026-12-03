@@ -160,8 +160,12 @@ class UiActionTests(ViewTestCase):
 class ApiTests(ViewTestCase):
     def test_plan(self):
         url = f"/api/plugins/alembic/flows/{self.flow.pk}/plan/"
-        self.assertEqual(self.api_for(self.viewer).post(url, {}).status_code, 403)
-        self.assertEqual(self.api_for(self.requester).post(url, {"kind": "nope"}).status_code, 400)
+        response = self.api_for(self.viewer).post(url, {})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["detail"], "You may not start runs.")
+        response = self.api_for(self.requester).post(url, {"kind": "nope"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["detail"], "Unknown run kind.")
         response = self.api_for(self.requester).post(url, {}, format="json")
         self.assertEqual(response.status_code, 202)
         self.assertEqual(response.json()["status"]["value"], "pending")
@@ -184,6 +188,11 @@ class ApiTests(ViewTestCase):
         run = self.waiting_run()
         response = self.api_for(self.viewer).get(f"/api/plugins/alembic/runs/{run.pk}/plan/")
         self.assertEqual(response.content.decode(), PLAN)
+
+    def test_flow_search_matches_the_description(self):
+        Flow.objects.filter(pk=self.flow.pk).update(description="lab fabric")
+        response = self.api_for(self.viewer).get("/api/plugins/alembic/flows/", {"q": "fabric"})
+        self.assertEqual([flow["name"] for flow in response.json()["results"]], ["f"])
 
     def test_backend_config_refuses_secrets(self):
         response = self.api_for(User.objects.create_user("admin", is_superuser=True)).post(
@@ -246,6 +255,7 @@ class DroppedInputTests(ViewTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIs(response.json().get("input_dropped"), True)
         self.assertEqual(response.json()["input_sha256"], "a" * 64)
+        self.assertEqual(response.json().get("input_entry"), "inventory.yaml")
         kept = self.waiting_run(
             Flow.objects.create(
                 name="kept",

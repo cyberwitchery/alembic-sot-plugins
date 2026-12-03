@@ -74,7 +74,7 @@ class FakeRunner:
         self.root = Path(tempfile.mkdtemp())
 
     def check_version(self):
-        return "0.9.0"
+        return "0.13.0"
 
     def workspace(self, flow):
         return Workspace(self.root, flow.id)
@@ -209,7 +209,7 @@ class PlanTests(RunTestCase):
         self.assertEqual(run.status, "awaiting_approval")
         self.assertEqual(run.summary["create"], 1)
         self.assertEqual(run.plan_sha256, Plan.from_bytes(PLAN.encode()).sha256)
-        self.assertEqual(run.alembic_version, "0.9.0")
+        self.assertEqual(run.alembic_version, "0.13.0")
         self.assertIn(("PlanRunJob", run.pk), self.enqueued)
 
     def test_input_is_snapshotted_under_the_root(self):
@@ -475,6 +475,7 @@ class BackendValidationTests(TestCase):
             {"kind": "nope"},
             {"kind": "external", "config": {"args": ["x"]}},
             {"kind": "netbox", "credential": "nope"},
+            {"kind": "store", "credential": "other"},
         ]
         for fields in cases:
             with self.subTest(fields=fields), self.assertRaises(ValidationError):

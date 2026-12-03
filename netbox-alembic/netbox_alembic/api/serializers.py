@@ -99,6 +99,7 @@ class RunSerializer(NetBoxModelSerializer):
             "planned_at",
             "apply_started_at",
             "finished_at",
+            "input_entry",
             "input_sha256",
             "input_dropped",
             "plan_sha256",
