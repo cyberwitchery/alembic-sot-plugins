@@ -1,12 +1,4 @@
-from alembic_runner import RunStatus
-from alembic_runner.review import (
-    BUSY,
-    PLAN_AGAIN,
-    deferred,
-    drift_rows,
-    group_ops,
-    input_names,
-)
+from alembic_runner.django.pages import run_context
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponse
@@ -253,27 +245,7 @@ class RunView(generic.ObjectView):
 
     def get_extra_context(self, request, instance):
         actions.reconcile(instance)
-        user = request.user
-        reason = actions.refusal(instance, user)
-        names = input_names(
-            (instance.input or {}).get(instance.input_entry or instance.flow.inventory)
-        )
-        waiting = instance.status == RunStatus.AWAITING_APPROVAL.value
-        held = deferred(instance.status, instance.error)
-        busy = instance.status in BUSY and not held
-        return {
-            "busy": busy,
-            "show_output": instance.status in (RunStatus.FAILED.value, RunStatus.STALE.value)
-            or instance.status == RunStatus.APPLY_FAILED.value,
-            "op_groups": group_ops(instance.plan, names),
-            "drift_rows": drift_rows(instance.drift_report, names),
-            "can_decide": waiting and reason is None,
-            "decide_reason": reason if waiting else None,
-            "can_plan_again": instance.status in PLAN_AGAIN
-            and user.has_perm("netbox_alembic.add_run"),
-            "can_resume": (instance.status == RunStatus.APPLY_FAILED.value or held)
-            and user.has_perm("netbox_alembic.approve_run", instance),
-        }
+        return run_context(instance, request.user, actions.refusal(instance, request.user))
 
 
 class RunActionView(ActionView):
