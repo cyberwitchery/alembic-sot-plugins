@@ -1,15 +1,14 @@
 """background jobs that run alembic. they run on the plugin's own queue."""
 
-from alembic_runner import WORKED_ON, RunnerError, RunStatus, WorkspaceError
+from alembic_runner import RunnerError, WorkspaceError
 from alembic_runner.django import hosting
-from alembic_runner.pipeline import apply_run, plan_run, snapshot
+from alembic_runner.pipeline import snapshot
 from core.choices import JobIntervalChoices
 from core.models import DataFile
-from django.utils import timezone
 from netbox.jobs import JobRunner, system_job
 
 from . import actions
-from .models import Run, RunKindChoices
+from .models import Run
 from .settings import SettingsError, runner, runner_flow
 
 
@@ -44,22 +43,14 @@ class PlanRunJob(RunJob):
         name = "alembic plan"
 
     def execute(self, run):
-        hosting.transition(run, RunStatus.PLANNING)
-        r = runner()
-        version = r.check_version()
-        Run.objects.filter(pk=run.pk).update(alembic_version=version)
-        outcome = plan_run(
-            r,
-            runner_flow(run.flow),
-            str(run.pk),
-            flow_files(run.flow, self.logger),
-            run.flow.inventory,
-            run.flow.map_spec,
+        hosting.execute_plan(
+            run,
+            runner,
+            runner_flow,
+            lambda: flow_files(run.flow, self.logger),
             f"data source {run.flow.data_source}",
-            run.kind == RunKindChoices.DRIFT,
             self.logger,
         )
-        hosting.settle(run, outcome, planned_at=timezone.now())
 
 
 class ApplyRunJob(RunJob):
@@ -67,19 +58,7 @@ class ApplyRunJob(RunJob):
         name = "alembic apply"
 
     def execute(self, run):
-        plan = hosting.start_apply(run)
-        r = runner()
-        r.check_version()
-        outcome = apply_run(
-            r,
-            runner_flow(run.flow),
-            str(run.pk),
-            plan,
-            run.approved_sha256,
-            run.output,
-            self.logger,
-        )
-        hosting.settle(run, outcome)
+        hosting.execute_apply(run, runner, runner_flow, self.logger)
 
 
 @system_job(interval=JobIntervalChoices.INTERVAL_HOURLY)
@@ -92,9 +71,4 @@ class ReconcileRunsJob(JobRunner):
         name = "alembic reconcile runs"
 
     def run(self, *args, **kwargs):
-        for run in Run.objects.filter(status__in=sorted(s.value for s in WORKED_ON)):
-            if actions.reconcile(run):
-                self.logger.warning(f"run {run.pk}: {run.error}")
-        dropped = actions.drop_inputs()
-        if dropped:
-            self.logger.info(f"dropped the input of {len(dropped)} runs past their retention")
+        hosting.sweep(Run, actions.reconcile, actions.drop_inputs, self.logger)

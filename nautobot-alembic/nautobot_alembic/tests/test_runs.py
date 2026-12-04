@@ -157,6 +157,7 @@ class PlanTests(RunTestCase):
         self.assertEqual(run.status, "awaiting_approval", run.error)
         self.assertEqual(run.summary["create"], 1)
         self.assertEqual(run.input, {"inventory.yaml": INVENTORY})
+        self.assertEqual(run.alembic_version, "0.13.0")
         self.assertIn(("PlanRun", run.pk), self.enqueued)
 
     def test_empty_plan_is_no_changes(self):
@@ -523,6 +524,14 @@ class ReconcileTests(RunTestCase):
         self.assertEqual(stuck.status, "failed")
         self.assertEqual(queued.status, "pending")
 
+    def test_the_sweeper_logs_each_run_it_ends(self):
+        stuck = self.request()
+        job = self.job(jobs.ReconcileRuns)
+        job.run()
+        stuck.refresh_from_db()
+        job.logger.warning.assert_called_once_with(f"run {stuck.pk}: {stuck.error}")
+        job.logger.info.assert_not_called()
+
     def test_enqueue_records_the_job_result_on_the_run(self):
         run = self.request()
         result = JobResult.objects.create(name="Alembic plan")
@@ -642,6 +651,14 @@ class InputRetentionTests(RunTestCase):
         self.assertEqual(recent.input, {"inventory.yaml": INVENTORY})
         self.assertEqual(resumable.input, {"inventory.yaml": INVENTORY})
         self.assertFalse(resumable.input_dropped)
+
+    def test_the_sweeper_logs_how_many_inputs_it_dropped(self):
+        self.finished("applied", 91)
+        self.finished("rejected", 91)
+        job = self.job(jobs.ReconcileRuns)
+        with override_settings(PLUGINS_CONFIG=RETAINED):
+            job.run()
+        job.logger.info.assert_called_once_with("dropped the input of 2 runs past their retention")
 
     def test_the_sweeper_keeps_every_input_when_the_retention_is_unset(self):
         old = self.finished("applied", 9999)

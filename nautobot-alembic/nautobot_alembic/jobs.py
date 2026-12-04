@@ -3,14 +3,13 @@
 import os
 from pathlib import Path
 
-from alembic_runner import WORKED_ON, RunnerError, RunStatus, WorkspaceError
+from alembic_runner import RunnerError, RunStatus, WorkspaceError
 from alembic_runner.django import hosting
-from alembic_runner.pipeline import apply_run, plan_run, snapshot
-from django.utils import timezone
+from alembic_runner.pipeline import snapshot
 from nautobot.apps.jobs import Job, StringVar, register_jobs
 
 from . import actions
-from .models import Run, RunKindChoices
+from .models import Run
 from .settings import SettingsError, runner, runner_flow
 
 
@@ -59,22 +58,14 @@ class PlanRun(RunJob):
         description = "Plan a flow's inventory against its target."
 
     def execute(self, run):
-        hosting.transition(run, RunStatus.PLANNING)
-        r = runner()
-        version = r.check_version()
-        Run.objects.filter(pk=run.pk).update(alembic_version=version)
-        outcome = plan_run(
-            r,
-            runner_flow(run.flow),
-            str(run.pk),
-            flow_files(run.flow, self.logger),
-            run.flow.inventory,
-            run.flow.map_spec,
+        hosting.execute_plan(
+            run,
+            runner,
+            runner_flow,
+            lambda: flow_files(run.flow, self.logger),
             f"git repository {run.flow.git_repository}",
-            run.kind == RunKindChoices.DRIFT,
             self.logger,
         )
-        hosting.settle(run, outcome, planned_at=timezone.now())
         if run.status == RunStatus.AWAITING_APPROVAL.value:
             # a matching approval workflow takes the decision; without one the
             # app's own approve action does.
@@ -89,19 +80,7 @@ class ApplyRun(RunJob):
         description = "Apply a run's approved plan to its target."
 
     def execute(self, run):
-        plan = hosting.start_apply(run)
-        r = runner()
-        r.check_version()
-        outcome = apply_run(
-            r,
-            runner_flow(run.flow),
-            str(run.pk),
-            plan,
-            run.approved_sha256,
-            run.output,
-            self.logger,
-        )
-        hosting.settle(run, outcome)
+        hosting.execute_apply(run, runner, runner_flow, self.logger)
 
 
 class ReconcileRuns(Job):
@@ -119,12 +98,7 @@ class ReconcileRuns(Job):
         has_sensitive_variables = False
 
     def run(self):
-        for run in Run.objects.filter(status__in=sorted(s.value for s in WORKED_ON)):
-            if actions.reconcile(run):
-                self.logger.warning(f"run {run.pk}: {run.error}")
-        dropped = actions.drop_inputs()
-        if dropped:
-            self.logger.info(f"dropped the input of {len(dropped)} runs past their retention")
+        hosting.sweep(Run, actions.reconcile, actions.drop_inputs, self.logger)
 
 
 register_jobs(PlanRun, ApplyRun, ReconcileRuns)

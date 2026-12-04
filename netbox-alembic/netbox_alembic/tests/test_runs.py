@@ -630,6 +630,17 @@ class ReconcileTests(RunTestCase):
         self.assertEqual(stuck.status, "failed")
         self.assertEqual(queued.status, "pending")
 
+    def test_the_sweeper_logs_each_run_it_ends(self):
+        stuck = self.request()
+        job = ReconcileRunsJob(SimpleNamespace(log=lambda record: None))
+        with self.assertLogs(job.logger, "INFO") as logs:
+            job.run()
+        stuck.refresh_from_db()
+        self.assertEqual(
+            [(r.levelname, r.getMessage()) for r in logs.records],
+            [("WARNING", f"run {stuck.pk}: {stuck.error}")],
+        )
+
 
 class FlakyQueue:
     """an rq queue that refuses the first `refusals` jobs handed to it and takes
@@ -799,6 +810,20 @@ class InputRetentionTests(RunTestCase):
         self.assertEqual(recent.input, {"inventory.yaml": INVENTORY})
         self.assertEqual(resumable.input, {"inventory.yaml": INVENTORY})
         self.assertFalse(resumable.input_dropped)
+
+    def test_the_sweeper_logs_how_many_inputs_it_dropped(self):
+        self.finished("applied", 91)
+        self.finished("rejected", 91)
+        job = ReconcileRunsJob(SimpleNamespace(log=lambda record: None))
+        with (
+            override_settings(PLUGINS_CONFIG=RETAINED),
+            self.assertLogs(job.logger, "INFO") as logs,
+        ):
+            job.run()
+        self.assertEqual(
+            [(r.levelname, r.getMessage()) for r in logs.records],
+            [("INFO", "dropped the input of 2 runs past their retention")],
+        )
 
     def test_the_sweeper_keeps_every_input_when_the_retention_is_unset(self):
         old = self.finished("applied", 9999)

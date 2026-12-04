@@ -1,6 +1,6 @@
-"""run bookkeeping the host apps share: moves, locks, approval checks and the job
-wrapper. a host's run model is an `AbstractRun` (see `models`), with the
-`last_updated` its host's change-logged base brings."""
+"""run bookkeeping the host apps share: moves, locks, approval checks, the job
+wrapper and the jobs' bodies. a host's run model is an `AbstractRun` (see
+`models`), with the `last_updated` its host's change-logged base brings."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from ..pipeline import Outcome, RunFailed, approved_plan
+from ..pipeline import Outcome, RunFailed, apply_run, approved_plan, plan_run
 from ..plan import Plan
 from ..status import (
     STARTABLE,
@@ -317,3 +317,65 @@ def start_apply(run) -> Plan:
         )
     run.refresh_from_db()
     return plan
+
+
+def execute_plan(
+    run,
+    runner: Callable[[], Any],
+    runner_flow: Callable[[Any], Any],
+    files: Callable[[], dict[str, bytes]],
+    source: str,
+    logger,
+) -> None:
+    """a plan job's body. once the run is planning it calls the host's `runner()`,
+    stores the alembic version on the run, and plans (or reports drift) from
+    `files()`, the flow's files as `source` holds them, with
+    `runner_flow(run.flow)`."""
+    transition(run, RunStatus.PLANNING)
+    r = runner()
+    version = r.check_version()
+    type(run).objects.filter(pk=run.pk).update(alembic_version=version)
+    outcome = plan_run(
+        r,
+        runner_flow(run.flow),
+        str(run.pk),
+        files(),
+        run.flow.inventory,
+        run.flow.map_spec,
+        source,
+        run.kind == "drift",
+        logger,
+    )
+    settle(run, outcome, planned_at=timezone.now())
+
+
+def execute_apply(
+    run, runner: Callable[[], Any], runner_flow: Callable[[Any], Any], logger
+) -> None:
+    """an apply job's body: start the apply, then apply the approved plan with the
+    host's `runner()` and `runner_flow(run.flow)`."""
+    plan = start_apply(run)
+    r = runner()
+    r.check_version()
+    outcome = apply_run(
+        r,
+        runner_flow(run.flow),
+        str(run.pk),
+        plan,
+        run.approved_sha256,
+        run.output,
+        logger,
+    )
+    settle(run, outcome)
+
+
+def sweep(model, reconcile: Callable[[Any], bool], drop_inputs: Callable[[], list], logger) -> None:
+    """the reconcile job's body: pass each run of `model` that waits on a job to the
+    host's `reconcile(run)`, logging the ones it ends, then drop the inputs past
+    their retention with its `drop_inputs()`."""
+    for run in model.objects.filter(status__in=sorted(s.value for s in WORKED_ON)):
+        if reconcile(run):
+            logger.warning(f"run {run.pk}: {run.error}")
+    dropped = drop_inputs()
+    if dropped:
+        logger.info(f"dropped the input of {len(dropped)} runs past their retention")
