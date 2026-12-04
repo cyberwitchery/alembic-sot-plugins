@@ -1,8 +1,8 @@
 """app settings, and the alembic objects they resolve to."""
 
-from alembic_runner import BUILTIN_KINDS, Runner, StateStore, plugin_names, token_env
+from alembic_runner import BUILTIN_KINDS, token_env
 from alembic_runner import Backend as RunnerBackend
-from alembic_runner import Flow as RunnerFlow
+from alembic_runner.django import hosting
 from django.conf import settings
 
 
@@ -18,21 +18,13 @@ def setting(name):
 
 
 def runner():
-    return Runner(
-        workspace_root=setting("work_root"),
-        state=StateStore.from_settings(setting("state")),
-        alembic_path=setting("alembic_path"),
-        timeout=setting("run_timeout_seconds"),
-        rust_log=setting("rust_log"),
-        plugins_dir=setting("plugins_dir"),
-    )
+    return hosting.runner(setting)
 
 
 def kind_choices():
     """(kind, label) for every kind a backend can have: the built-in ones, then
     the alembic plugins in plugins_dir."""
-    plugins = [(name, name) for name in plugin_names(setting("plugins_dir"))]
-    return [*BUILTIN_KINDS.items(), *(p for p in plugins if p[0] not in BUILTIN_KINDS)]
+    return hosting.kind_choices(setting)
 
 
 def _token(backend):
@@ -60,11 +52,4 @@ def runner_backend(backend):
 
 
 def runner_flow(flow):
-    return RunnerFlow(
-        id=str(flow.pk),
-        target=runner_backend(flow.target),
-        source=runner_backend(flow.source) if flow.source_id else None,
-        allow_delete=flow.allow_delete,
-        no_adopt=flow.no_adopt,
-        state_key=flow.state_key or None,
-    )
+    return hosting.runner_flow(flow, runner_backend)

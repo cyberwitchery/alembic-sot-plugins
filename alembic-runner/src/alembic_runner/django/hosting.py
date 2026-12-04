@@ -1,6 +1,7 @@
 """run bookkeeping the host apps share: moves, locks, approval checks, the job
-wrapper and the jobs' bodies. a host's run model is an `AbstractRun` (see
-`models`), with the `last_updated` its host's change-logged base brings."""
+wrapper, the jobs' bodies and what the hosts' settings resolve to. a host's run
+model is an `AbstractRun` (see `models`), with the `last_updated` its host's
+change-logged base brings."""
 
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from .. import BUILTIN_KINDS, Backend, Flow, Runner, StateStore, plugin_names
 from ..pipeline import Outcome, RunFailed, apply_run, approved_plan, plan_run
 from ..plan import Plan
 from ..status import (
@@ -321,23 +323,23 @@ def start_apply(run) -> Plan:
 
 def execute_plan(
     run,
-    runner: Callable[[], Any],
-    runner_flow: Callable[[Any], Any],
+    make_runner: Callable[[], Runner],
+    make_flow: Callable[[Any], Flow],
     files: Callable[[], dict[str, bytes]],
     source: str,
     logger,
 ) -> None:
-    """a plan job's body. once the run is planning it calls the host's `runner()`,
-    stores the alembic version on the run, and plans (or reports drift) from
-    `files()`, the flow's files as `source` holds them, with
-    `runner_flow(run.flow)`."""
+    """a plan job's body. once the run is planning it calls the host's
+    `make_runner()`, stores the alembic version on the run, and plans (or reports
+    drift) from `files()`, the flow's files as `source` holds them, with
+    `make_flow(run.flow)`."""
     transition(run, RunStatus.PLANNING)
-    r = runner()
+    r = make_runner()
     version = r.check_version()
     type(run).objects.filter(pk=run.pk).update(alembic_version=version)
     outcome = plan_run(
         r,
-        runner_flow(run.flow),
+        make_flow(run.flow),
         str(run.pk),
         files(),
         run.flow.inventory,
@@ -350,16 +352,16 @@ def execute_plan(
 
 
 def execute_apply(
-    run, runner: Callable[[], Any], runner_flow: Callable[[Any], Any], logger
+    run, make_runner: Callable[[], Runner], make_flow: Callable[[Any], Flow], logger
 ) -> None:
     """an apply job's body: start the apply, then apply the approved plan with the
-    host's `runner()` and `runner_flow(run.flow)`."""
+    host's `make_runner()` and `make_flow(run.flow)`."""
     plan = start_apply(run)
-    r = runner()
+    r = make_runner()
     r.check_version()
     outcome = apply_run(
         r,
-        runner_flow(run.flow),
+        make_flow(run.flow),
         str(run.pk),
         plan,
         run.approved_sha256,
@@ -379,3 +381,38 @@ def sweep(model, reconcile: Callable[[Any], bool], drop_inputs: Callable[[], lis
     dropped = drop_inputs()
     if dropped:
         logger.info(f"dropped the input of {len(dropped)} runs past their retention")
+
+
+# settings
+
+
+def runner(setting: Callable[[str], Any]) -> Runner:
+    """the runner the host's settings describe, each read with `setting(name)`."""
+    return Runner(
+        workspace_root=setting("work_root"),
+        state=StateStore.from_settings(setting("state")),
+        alembic_path=setting("alembic_path"),
+        timeout=setting("run_timeout_seconds"),
+        rust_log=setting("rust_log"),
+        plugins_dir=setting("plugins_dir"),
+    )
+
+
+def kind_choices(setting: Callable[[str], Any]) -> list[tuple[str, str]]:
+    """(kind, label) for every kind a backend can have: the built-in ones, then
+    the alembic plugins in the `plugins_dir` setting."""
+    plugins = [(name, name) for name in plugin_names(setting("plugins_dir"))]
+    return [*BUILTIN_KINDS.items(), *(p for p in plugins if p[0] not in BUILTIN_KINDS)]
+
+
+def runner_flow(flow, runner_backend: Callable[[Any], Backend]) -> Flow:
+    """the alembic view of a stored flow, its backends resolved with the host's
+    `runner_backend(backend)`."""
+    return Flow(
+        id=str(flow.pk),
+        target=runner_backend(flow.target),
+        source=runner_backend(flow.source) if flow.source_id else None,
+        allow_delete=flow.allow_delete,
+        no_adopt=flow.no_adopt,
+        state_key=flow.state_key or None,
+    )

@@ -14,8 +14,12 @@ from alembic_runner import (
     InventoryOutcome,
     Plan,
     PlanOutcome,
+    Runner,
+    StateStore,
     Workspace,
 )
+from alembic_runner import Backend as RunnerBackend
+from alembic_runner import Flow as RunnerFlow
 from alembic_runner.django import hosting
 from core.events import JOB_COMPLETED
 from core.models import DataFile, DataSource, Job, ObjectType
@@ -498,6 +502,45 @@ class PluginKindTests(TestCase):
         self.assertEqual(backend.env, {"LAB_TOKEN": "secret"})
         with self.assertRaises(settings.SettingsError):
             settings.runner_backend(Backend(name="s", kind="store", credential="other"))
+
+
+@override_settings(PLUGINS_CONFIG=PLUGIN_SETTINGS)
+class RunnerSettingsTests(TestCase):
+    def test_the_runner_comes_from_the_settings(self):
+        config = {
+            **PLUGIN_SETTINGS["netbox_alembic"],
+            "alembic_path": "/opt/alembic/bin/alembic",
+            "state": {"backend": "postgres", "postgres_url": "postgres://state"},
+            "run_timeout_seconds": 60,
+            "rust_log": "debug",
+            "plugins_dir": "/opt/alembic/plugins",
+        }
+        with override_settings(PLUGINS_CONFIG={"netbox_alembic": config}):
+            runner = settings.runner()
+        self.assertEqual(
+            runner,
+            Runner(
+                workspace_root=config["work_root"],
+                state=StateStore("postgres", "postgres://state"),
+                alembic_path="/opt/alembic/bin/alembic",
+                timeout=60,
+                rust_log="debug",
+                plugins_dir="/opt/alembic/plugins",
+            ),
+        )
+
+    def test_a_flow_runs_with_its_options(self):
+        target = Backend(name="t", kind="netbox", config={"url": "http://nb"})
+        flow = Flow(pk=7, target=target, allow_delete=True, state_key="k")
+        self.assertEqual(
+            settings.runner_flow(flow),
+            RunnerFlow(
+                id="7",
+                target=RunnerBackend("netbox", {"url": "http://nb"}),
+                allow_delete=True,
+                state_key="k",
+            ),
+        )
 
 
 class FlowValidationTests(TestCase):
