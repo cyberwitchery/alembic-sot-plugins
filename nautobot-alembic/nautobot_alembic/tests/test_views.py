@@ -201,6 +201,36 @@ class ApiTests(ViewTestCase):
         response = self.api_for(self.viewer).get(f"/api/plugins/alembic/runs/{run.pk}/plan/")
         self.assertEqual(response.content.decode(), PLAN)
 
+    def test_the_plan_file_is_json(self):
+        run = self.waiting_run()
+        response = self.api_for(self.viewer).get(f"/api/plugins/alembic/runs/{run.pk}/plan/")
+        self.assertEqual(response["Content-Type"], "application/json")
+
+    def test_a_conflict_says_why(self):
+        url = f"/api/plugins/alembic/flows/{self.flow.pk}/plan/"
+        self.waiting_run()
+        Run.objects.update(status="planning")
+        response = self.api_for(self.requester).post(url, {}, format="json")
+        self.assertEqual(response.json(), {"detail": "This flow already has a run in progress."})
+
+    def test_reject(self):
+        run = self.waiting_run()
+        response = self.api_for(self.approver).post(f"/api/plugins/alembic/runs/{run.pk}/reject/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "rejected")
+
+    def test_resume(self):
+        run = self.waiting_run()
+        Run.objects.filter(pk=run.pk).update(status="apply_failed")
+        url = f"/api/plugins/alembic/runs/{run.pk}/resume/"
+        response = self.api_for(self.viewer).post(url)
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["detail"], "You may not resume this run.")
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.api_for(self.approver).post(url)
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(self.enqueued, ["ApplyRun"])
+
     def test_flow_search_matches_the_description(self):
         Flow.objects.filter(pk=self.flow.pk).update(description="lab fabric")
         response = self.api_for(self.viewer).get("/api/plugins/alembic/flows/", {"q": "fabric"})
