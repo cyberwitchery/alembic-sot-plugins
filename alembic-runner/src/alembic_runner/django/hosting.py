@@ -1,7 +1,6 @@
 """run bookkeeping the host apps share: moves, locks, approval checks, the job
-wrapper, the jobs' bodies and what the hosts' settings resolve to. a host's run
-model is an `AbstractRun` (see `models`), with the `last_updated` its host's
-change-logged base brings."""
+wrapper and the jobs' bodies. a host's run model is an `AbstractRun` (see
+`models`), with the `last_updated` its host's change-logged base brings."""
 
 from __future__ import annotations
 
@@ -15,7 +14,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from .. import BUILTIN_KINDS, Backend, Flow, Runner, StateStore, plugin_names
+from .. import Flow, Runner
 from ..pipeline import Outcome, RunFailed, apply_run, approved_plan, plan_run
 from ..plan import Plan
 from ..status import (
@@ -325,7 +324,7 @@ def execute_plan(
     run,
     make_runner: Callable[[], Runner],
     make_flow: Callable[[Any], Flow],
-    files: Callable[[], dict[str, bytes]],
+    files: Callable[[], dict[str, str]],
     source: str,
     logger,
 ) -> None:
@@ -371,48 +370,15 @@ def execute_apply(
     settle(run, outcome)
 
 
-def sweep(model, reconcile: Callable[[Any], bool], drop_inputs: Callable[[], list], logger) -> None:
+def sweep(
+    model, reconcile_one: Callable[[Any], bool], drop_old_inputs: Callable[[], list], logger
+) -> None:
     """the reconcile job's body: pass each run of `model` that waits on a job to the
-    host's `reconcile(run)`, logging the ones it ends, then drop the inputs past
-    their retention with its `drop_inputs()`."""
+    host's `reconcile_one(run)`, logging the ones it ends, then drop the inputs
+    past their retention with its `drop_old_inputs()`."""
     for run in model.objects.filter(status__in=sorted(s.value for s in WORKED_ON)):
-        if reconcile(run):
+        if reconcile_one(run):
             logger.warning(f"run {run.pk}: {run.error}")
-    dropped = drop_inputs()
+    dropped = drop_old_inputs()
     if dropped:
         logger.info(f"dropped the input of {len(dropped)} runs past their retention")
-
-
-# settings
-
-
-def runner(setting: Callable[[str], Any]) -> Runner:
-    """the runner the host's settings describe, each read with `setting(name)`."""
-    return Runner(
-        workspace_root=setting("work_root"),
-        state=StateStore.from_settings(setting("state")),
-        alembic_path=setting("alembic_path"),
-        timeout=setting("run_timeout_seconds"),
-        rust_log=setting("rust_log"),
-        plugins_dir=setting("plugins_dir"),
-    )
-
-
-def kind_choices(setting: Callable[[str], Any]) -> list[tuple[str, str]]:
-    """(kind, label) for every kind a backend can have: the built-in ones, then
-    the alembic plugins in the `plugins_dir` setting."""
-    plugins = [(name, name) for name in plugin_names(setting("plugins_dir"))]
-    return [*BUILTIN_KINDS.items(), *(p for p in plugins if p[0] not in BUILTIN_KINDS)]
-
-
-def runner_flow(flow, runner_backend: Callable[[Any], Backend]) -> Flow:
-    """the alembic view of a stored flow, its backends resolved with the host's
-    `runner_backend(backend)`."""
-    return Flow(
-        id=str(flow.pk),
-        target=runner_backend(flow.target),
-        source=runner_backend(flow.source) if flow.source_id else None,
-        allow_delete=flow.allow_delete,
-        no_adopt=flow.no_adopt,
-        state_key=flow.state_key or None,
-    )

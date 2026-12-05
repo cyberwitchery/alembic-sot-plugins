@@ -2,7 +2,7 @@
 
 from alembic_runner import BUILTIN_KINDS, token_env
 from alembic_runner import Backend as RunnerBackend
-from alembic_runner.django import hosting
+from alembic_runner.django import settings as runner_settings
 from django.conf import settings
 
 
@@ -18,13 +18,13 @@ def setting(name):
 
 
 def runner():
-    return hosting.runner(setting)
+    return runner_settings.runner(setting)
 
 
 def kind_choices():
     """(kind, label) for every kind a backend can have: the built-in ones, then
     the alembic plugins in plugins_dir."""
-    return hosting.kind_choices(setting)
+    return runner_settings.kind_choices(setting)
 
 
 def _token(backend):
@@ -52,4 +52,4 @@ def runner_backend(backend):
 
 
 def runner_flow(flow):
-    return hosting.runner_flow(flow, runner_backend)
+    return runner_settings.runner_flow(flow, runner_backend)

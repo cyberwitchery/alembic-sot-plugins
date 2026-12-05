@@ -37,7 +37,10 @@ the package root re-exports `runner`, `backend`, `plan`, `status` and
 - `review`: what a run's review page shows: ops grouped for reading, drift rows,
   and the names behind the uids they reference.
 - `django.hosting`: the run bookkeeping both hosts share: moves, locks, approval
-  checks and the job wrapper.
+  checks, the job wrapper and the jobs' bodies, `execute_plan`, `execute_apply`
+  and `sweep`.
+- `django.settings`: what a host's settings resolve to. `runner`, `kind_choices`
+  and `runner_flow` take the host's `setting` lookup and its `runner_backend`.
 - `django.models`: `AbstractRun`, the run fields both hosts' run models share.
   a host's `Run` inherits it and adds what only that host has.
 - `django.api`: the rest api both hosts serve for runs. `viewset_mixins` gives
