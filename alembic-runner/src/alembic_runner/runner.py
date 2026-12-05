@@ -15,7 +15,7 @@ from .plan import ApplyReport, DocumentError, DriftReport, Plan, sha256
 from .workspace import Workspace
 
 # pre-1.0, a minor release may break the cli, so the range stops at the next minor.
-SUPPORTED = ((0, 13, 0), (0, 14, 0))
+SUPPORTED = ((0, 14, 0), (0, 15, 0))
 
 # what a run inherits from the worker. everything else is built per run, so the
 # host's own secrets (django SECRET_KEY, database passwords) never reach alembic.

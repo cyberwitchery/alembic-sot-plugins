@@ -67,7 +67,9 @@ secrets never enter the database. a backend stores the name of a credential,
 and the worker reads the value from its environment at run time. alembic runs
 with an environment built for the run, so the worker's own secrets (django
 `SECRET_KEY`, database passwords) do not reach it, and each command sees only
-the credentials of the backend it talks to.
+the credentials of the backend it talks to. it keeps the worker's proxy
+settings (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`), which alembic's http
+backends follow, so add a backend the worker reaches directly to `NO_PROXY`.
 
 a backend's kind is a built-in one (netbox, nautobot, infrahub, peeringdb) or an
 [alembic plugin](https://github.com/cyberwitchery/alembic/blob/main/docs/cli.md#plugins):
