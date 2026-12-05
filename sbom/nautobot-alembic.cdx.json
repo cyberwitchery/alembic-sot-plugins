@@ -1,7 +1,7 @@
 {
   "components": [
     {
-      "bom-ref": "Django==5.2.17",
+      "bom-ref": "Django==5.2.20",
       "description": "A high-level Python web framework that encourages rapid development and clean, pragmatic design.",
       "externalReferences": [
         {
@@ -44,18 +44,28 @@
         }
       ],
       "name": "Django",
-      "purl": "pkg:pypi/django@5.2.17",
+      "purl": "pkg:pypi/django@5.2.20",
       "type": "library",
-      "version": "5.2.17"
+      "version": "5.2.20"
     },
     {
-      "bom-ref": "GitPython==3.1.62",
+      "bom-ref": "GitPython==3.2.1",
       "description": "GitPython is a Python library used to interact with Git repositories",
       "externalReferences": [
         {
-          "comment": "from packaging metadata: Home-page",
-          "type": "website",
+          "comment": "from packaging metadata Project-URL: Documentation",
+          "type": "documentation",
+          "url": "https://gitpython.readthedocs.io/en/stable/"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Source code",
+          "type": "other",
           "url": "https://github.com/gitpython-developers/GitPython"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Changelog",
+          "type": "release-notes",
+          "url": "https://github.com/gitpython-developers/GitPython/blob/main/doc/source/changes.rst"
         }
       ],
       "licenses": [
@@ -67,9 +77,9 @@
         }
       ],
       "name": "GitPython",
-      "purl": "pkg:pypi/gitpython@3.1.62",
+      "purl": "pkg:pypi/gitpython@3.2.1",
       "type": "library",
-      "version": "3.1.62"
+      "version": "3.2.1"
     },
     {
       "bom-ref": "Jinja2==3.1.6",
@@ -230,7 +240,7 @@
       "version": "2.15.1"
     },
     {
-      "bom-ref": "PyYAML==6.0.3",
+      "bom-ref": "PyYAML==6.0.4",
       "description": "YAML parser and emitter for Python",
       "externalReferences": [
         {
@@ -278,9 +288,9 @@
         }
       ],
       "name": "PyYAML",
-      "purl": "pkg:pypi/pyyaml@6.0.3",
+      "purl": "pkg:pypi/pyyaml@6.0.4",
       "type": "library",
-      "version": "6.0.3"
+      "version": "6.0.4"
     },
     {
       "bom-ref": "aiohappyeyeballs==2.7.1",
@@ -327,7 +337,7 @@
       "version": "2.7.1"
     },
     {
-      "bom-ref": "aiohttp==3.14.3",
+      "bom-ref": "aiohttp==3.14.5",
       "description": "Async http client/server framework (asyncio)",
       "externalReferences": [
         {
@@ -373,9 +383,9 @@
         }
       ],
       "name": "aiohttp",
-      "purl": "pkg:pypi/aiohttp@3.14.3",
+      "purl": "pkg:pypi/aiohttp@3.14.5",
       "type": "library",
-      "version": "3.14.3"
+      "version": "3.14.5"
     },
     {
       "bom-ref": "aiosignal==1.4.0",
@@ -431,7 +441,7 @@
       "version": "1.4.0"
     },
     {
-      "bom-ref": "alembic-runner==0.2.0",
+      "bom-ref": "alembic-runner==0.3.0",
       "description": "run alembic plan, review and apply from a host application",
       "externalReferences": [
         {
@@ -459,12 +469,12 @@
         }
       ],
       "name": "alembic-runner",
-      "purl": "pkg:pypi/alembic-runner@0.2.0",
+      "purl": "pkg:pypi/alembic-runner@0.3.0",
       "type": "library",
-      "version": "0.2.0"
+      "version": "0.3.0"
     },
     {
-      "bom-ref": "amqp==5.4.0",
+      "bom-ref": "amqp==5.4.2",
       "description": "Low-level AMQP client for Python (fork of amqplib).",
       "externalReferences": [
         {
@@ -482,12 +492,12 @@
         }
       ],
       "name": "amqp",
-      "purl": "pkg:pypi/amqp@5.4.0",
+      "purl": "pkg:pypi/amqp@5.4.2",
       "type": "library",
-      "version": "5.4.0"
+      "version": "5.4.2"
     },
     {
-      "bom-ref": "asgiref==3.12.1",
+      "bom-ref": "asgiref==3.13.0",
       "description": "ASGI specs, helper code, and adapters",
       "externalReferences": [
         {
@@ -517,18 +527,12 @@
             "acknowledgement": "declared",
             "id": "BSD-3-Clause"
           }
-        },
-        {
-          "license": {
-            "acknowledgement": "declared",
-            "name": "License :: OSI Approved :: BSD License"
-          }
         }
       ],
       "name": "asgiref",
-      "purl": "pkg:pypi/asgiref@3.12.1",
+      "purl": "pkg:pypi/asgiref@3.13.0",
       "type": "library",
-      "version": "3.12.1"
+      "version": "3.13.0"
     },
     {
       "bom-ref": "attrs==26.1.0",
@@ -574,7 +578,7 @@
       "version": "26.1.0"
     },
     {
-      "bom-ref": "billiard==4.3.0",
+      "bom-ref": "billiard==4.3.2",
       "description": "Python multiprocessing fork with improvements and bugfixes",
       "externalReferences": [
         {
@@ -592,9 +596,9 @@
         }
       ],
       "name": "billiard",
-      "purl": "pkg:pypi/billiard@4.3.0",
+      "purl": "pkg:pypi/billiard@4.3.2",
       "type": "library",
-      "version": "4.3.0"
+      "version": "4.3.2"
     },
     {
       "bom-ref": "celery==5.6.3",
@@ -645,7 +649,7 @@
       "version": "5.6.3"
     },
     {
-      "bom-ref": "certifi==2026.7.22",
+      "bom-ref": "certifi==2026.11.20",
       "description": "Python package for providing Mozilla's CA Bundle.",
       "externalReferences": [
         {
@@ -674,9 +678,9 @@
         }
       ],
       "name": "certifi",
-      "purl": "pkg:pypi/certifi@2026.7.22",
+      "purl": "pkg:pypi/certifi@2026.11.20",
       "type": "library",
-      "version": "2026.7.22"
+      "version": "2026.11.20"
     },
     {
       "bom-ref": "cffi==2.1.1",
@@ -727,7 +731,7 @@
       "version": "2.1.1"
     },
     {
-      "bom-ref": "charset-normalizer==3.5.2",
+      "bom-ref": "charset-normalizer==3.5.3",
       "description": "The Real First Universal Charset Detector. Open, modern and actively maintained alternative to Chardet.",
       "externalReferences": [
         {
@@ -760,12 +764,12 @@
         }
       ],
       "name": "charset-normalizer",
-      "purl": "pkg:pypi/charset-normalizer@3.5.2",
+      "purl": "pkg:pypi/charset-normalizer@3.5.3",
       "type": "library",
-      "version": "3.5.2"
+      "version": "3.5.3"
     },
     {
-      "bom-ref": "click==8.5.0",
+      "bom-ref": "click==8.5.1",
       "description": "Composable command line interface toolkit",
       "externalReferences": [
         {
@@ -803,9 +807,9 @@
         }
       ],
       "name": "click",
-      "purl": "pkg:pypi/click@8.5.0",
+      "purl": "pkg:pypi/click@8.5.1",
       "type": "library",
-      "version": "8.5.0"
+      "version": "8.5.1"
     },
     {
       "bom-ref": "click-didyoumean==0.3.1",
@@ -859,7 +863,7 @@
       "version": "1.1.1.2"
     },
     {
-      "bom-ref": "click-repl==0.4.0",
+      "bom-ref": "click-repl==0.4.1",
       "description": "REPL plugin for Click",
       "externalReferences": [
         {
@@ -877,9 +881,9 @@
         }
       ],
       "name": "click-repl",
-      "purl": "pkg:pypi/click-repl@0.4.0",
+      "purl": "pkg:pypi/click-repl@0.4.1",
       "type": "library",
-      "version": "0.4.0"
+      "version": "0.4.1"
     },
     {
       "bom-ref": "cron-descriptor==1.4.5",
@@ -1253,7 +1257,7 @@
       "version": "3.20.8"
     },
     {
-      "bom-ref": "django-ipware==8.0.0",
+      "bom-ref": "django-ipware==9.0.1",
       "description": "A Django application to retrieve a client's real IP address.",
       "externalReferences": [
         {
@@ -1291,9 +1295,9 @@
         }
       ],
       "name": "django-ipware",
-      "purl": "pkg:pypi/django-ipware@8.0.0",
+      "purl": "pkg:pypi/django-ipware@9.0.1",
       "type": "library",
-      "version": "8.0.0"
+      "version": "9.0.1"
     },
     {
       "bom-ref": "django-jinja==2.11.0",
@@ -1654,7 +1658,7 @@
       "version": "2.6.0"
     },
     {
-      "bom-ref": "djangorestframework==3.17.2",
+      "bom-ref": "djangorestframework==3.18.3",
       "description": "Web APIs for Django, made easy.",
       "externalReferences": [
         {
@@ -1687,9 +1691,9 @@
         }
       ],
       "name": "djangorestframework",
-      "purl": "pkg:pypi/djangorestframework@3.17.2",
+      "purl": "pkg:pypi/djangorestframework@3.18.3",
       "type": "library",
-      "version": "3.17.2"
+      "version": "3.18.3"
     },
     {
       "bom-ref": "drf-spectacular==0.29.0",
@@ -1720,18 +1724,12 @@
         }
       ],
       "name": "drf-spectacular",
-      "properties": [
-        {
-          "name": "cdx:python:package:required-extra",
-          "value": "sidecar"
-        }
-      ],
       "purl": "pkg:pypi/drf-spectacular@0.29.0",
       "type": "library",
       "version": "0.29.0"
     },
     {
-      "bom-ref": "drf-spectacular-sidecar==2026.10.1",
+      "bom-ref": "drf-spectacular-sidecar==2026.9.1",
       "description": "Serve self-contained distribution builds of Swagger UI and Redoc with Django",
       "externalReferences": [
         {
@@ -1759,21 +1757,16 @@
         }
       ],
       "name": "drf-spectacular-sidecar",
-      "purl": "pkg:pypi/drf-spectacular-sidecar@2026.10.1",
+      "purl": "pkg:pypi/drf-spectacular-sidecar@2026.9.1",
       "type": "library",
-      "version": "2026.10.1"
+      "version": "2026.9.1"
     },
     {
-      "bom-ref": "durationpy==0.11",
+      "bom-ref": "durationpy==0.12",
       "description": "Module for converting between datetime.timedelta and Go's Duration strings.",
       "externalReferences": [
         {
-          "comment": "from packaging metadata: Download-URL",
-          "type": "distribution",
-          "url": "https://github.com/icholy/durationpy/tarball/0.11"
-        },
-        {
-          "comment": "from packaging metadata: Home-page",
+          "comment": "from packaging metadata Project-URL: Homepage",
           "type": "website",
           "url": "https://github.com/icholy/durationpy"
         }
@@ -1787,9 +1780,9 @@
         }
       ],
       "name": "durationpy",
-      "purl": "pkg:pypi/durationpy@0.11",
+      "purl": "pkg:pypi/durationpy@0.12",
       "type": "library",
-      "version": "0.11"
+      "version": "0.12"
     },
     {
       "bom-ref": "emoji==2.15.0",
@@ -1901,7 +1894,7 @@
       "version": "4.0.12"
     },
     {
-      "bom-ref": "googleapis-common-protos==1.75.5",
+      "bom-ref": "googleapis-common-protos==1.76.0",
       "description": "Common protobufs used in Google APIs",
       "externalReferences": [
         {
@@ -1919,12 +1912,12 @@
         }
       ],
       "name": "googleapis-common-protos",
-      "purl": "pkg:pypi/googleapis-common-protos@1.75.5",
+      "purl": "pkg:pypi/googleapis-common-protos@1.76.0",
       "type": "library",
-      "version": "1.75.5"
+      "version": "1.76.0"
     },
     {
-      "bom-ref": "gprof2dot==2025.4.14",
+      "bom-ref": "gprof2dot==2026.12.5",
       "description": "Generate a dot graph from the output of several profilers.",
       "externalReferences": [
         {
@@ -1942,9 +1935,9 @@
         }
       ],
       "name": "gprof2dot",
-      "purl": "pkg:pypi/gprof2dot@2025.4.14",
+      "purl": "pkg:pypi/gprof2dot@2026.12.5",
       "type": "library",
-      "version": "2025.4.14"
+      "version": "2026.12.5"
     },
     {
       "bom-ref": "graphene==3.4.3",
@@ -2016,7 +2009,7 @@
       "version": "0.10.0"
     },
     {
-      "bom-ref": "graphql-core==3.2.13",
+      "bom-ref": "graphql-core==3.2.14",
       "description": "GraphQL implementation for Python, a port of GraphQL.js, the JavaScript reference implementation for GraphQL.",
       "externalReferences": [
         {
@@ -2034,9 +2027,9 @@
         }
       ],
       "name": "graphql-core",
-      "purl": "pkg:pypi/graphql-core@3.2.13",
+      "purl": "pkg:pypi/graphql-core@3.2.14",
       "type": "library",
-      "version": "3.2.13"
+      "version": "3.2.14"
     },
     {
       "bom-ref": "graphql-relay==3.2.0",
@@ -2062,7 +2055,7 @@
       "version": "3.2.0"
     },
     {
-      "bom-ref": "grpcio==1.84.0",
+      "bom-ref": "grpcio==1.86.0",
       "description": "HTTP/2-based RPC framework",
       "externalReferences": [
         {
@@ -2095,12 +2088,12 @@
         }
       ],
       "name": "grpcio",
-      "purl": "pkg:pypi/grpcio@1.84.0",
+      "purl": "pkg:pypi/grpcio@1.86.0",
       "type": "library",
-      "version": "1.84.0"
+      "version": "1.86.0"
     },
     {
-      "bom-ref": "idna==3.20",
+      "bom-ref": "idna==3.21",
       "description": "Internationalized Domain Names in Applications (IDNA)",
       "externalReferences": [
         {
@@ -2128,16 +2121,31 @@
         }
       ],
       "name": "idna",
-      "purl": "pkg:pypi/idna@3.20",
+      "purl": "pkg:pypi/idna@3.21",
       "type": "library",
-      "version": "3.20"
+      "version": "3.21"
     },
     {
-      "bom-ref": "inflection==0.5.1",
+      "bom-ref": "inflection==0.6.1",
       "description": "A port of Ruby on Rails inflector to Python",
       "externalReferences": [
         {
-          "comment": "from packaging metadata: Home-page",
+          "comment": "from packaging metadata Project-URL: Documentation",
+          "type": "documentation",
+          "url": "https://inflection.readthedocs.io/"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Issues",
+          "type": "issue-tracker",
+          "url": "https://github.com/jpvanhal/inflection/issues"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Changelog",
+          "type": "release-notes",
+          "url": "https://github.com/jpvanhal/inflection/releases"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Homepage",
           "type": "website",
           "url": "https://github.com/jpvanhal/inflection"
         }
@@ -2151,9 +2159,9 @@
         }
       ],
       "name": "inflection",
-      "purl": "pkg:pypi/inflection@0.5.1",
+      "purl": "pkg:pypi/inflection@0.6.1",
       "type": "library",
-      "version": "0.5.1"
+      "version": "0.6.1"
     },
     {
       "bom-ref": "jsonschema==4.26.0",
@@ -2257,7 +2265,7 @@
       "version": "2025.9.1"
     },
     {
-      "bom-ref": "kombu==5.6.2",
+      "bom-ref": "kombu==5.7.0",
       "description": "Messaging library for Python.",
       "externalReferences": [
         {
@@ -2306,9 +2314,9 @@
           "value": "yaml"
         }
       ],
-      "purl": "pkg:pypi/kombu@5.6.2",
+      "purl": "pkg:pypi/kombu@5.7.0",
       "type": "library",
-      "version": "5.6.2"
+      "version": "5.7.0"
     },
     {
       "bom-ref": "kubernetes==36.0.3",
@@ -2334,7 +2342,7 @@
       "version": "36.0.3"
     },
     {
-      "bom-ref": "multidict==6.9.1",
+      "bom-ref": "multidict==7.2.1",
       "description": "multidict implementation",
       "externalReferences": [
         {
@@ -2373,18 +2381,26 @@
           "url": "https://multidict.aio-libs.org/en/latest/changes/"
         },
         {
-          "comment": "from packaging metadata: Home-page",
+          "comment": "from packaging metadata Project-URL: Homepage",
           "type": "website",
           "url": "https://github.com/aio-libs/multidict"
         }
       ],
+      "licenses": [
+        {
+          "license": {
+            "acknowledgement": "declared",
+            "id": "Apache-2.0"
+          }
+        }
+      ],
       "name": "multidict",
-      "purl": "pkg:pypi/multidict@6.9.1",
+      "purl": "pkg:pypi/multidict@7.2.1",
       "type": "library",
-      "version": "6.9.1"
+      "version": "7.2.1"
     },
     {
-      "bom-ref": "nautobot==3.2.6",
+      "bom-ref": "nautobot==3.2.11",
       "description": "Source of truth and network automation platform.",
       "externalReferences": [
         {
@@ -2412,9 +2428,9 @@
         }
       ],
       "name": "nautobot",
-      "purl": "pkg:pypi/nautobot@3.2.6",
+      "purl": "pkg:pypi/nautobot@3.2.11",
       "type": "library",
-      "version": "3.2.6"
+      "version": "3.2.11"
     },
     {
       "bom-ref": "netaddr==1.3.0",
@@ -2460,7 +2476,7 @@
       "version": "1.3.0"
     },
     {
-      "bom-ref": "netutils==1.19.2",
+      "bom-ref": "netutils==1.19.3",
       "description": "Common helper functions useful in network automation.",
       "externalReferences": [
         {
@@ -2494,12 +2510,12 @@
         }
       ],
       "name": "netutils",
-      "purl": "pkg:pypi/netutils@1.19.2",
+      "purl": "pkg:pypi/netutils@1.19.3",
       "type": "library",
-      "version": "1.19.2"
+      "version": "1.19.3"
     },
     {
-      "bom-ref": "nh3==0.3.7",
+      "bom-ref": "nh3==0.3.8",
       "description": "Python binding to Ammonia HTML sanitizer Rust crate",
       "externalReferences": [
         {
@@ -2517,12 +2533,12 @@
         }
       ],
       "name": "nh3",
-      "purl": "pkg:pypi/nh3@0.3.7",
+      "purl": "pkg:pypi/nh3@0.3.8",
       "type": "library",
-      "version": "0.3.7"
+      "version": "0.3.8"
     },
     {
-      "bom-ref": "oauthlib==4.0.0",
+      "bom-ref": "oauthlib==4.0.1",
       "description": "A generic, spec-compliant, thorough implementation of the OAuth request-signing logic",
       "externalReferences": [
         {
@@ -2576,12 +2592,12 @@
           "value": "signedtoken"
         }
       ],
-      "purl": "pkg:pypi/oauthlib@4.0.0",
+      "purl": "pkg:pypi/oauthlib@4.0.1",
       "type": "library",
-      "version": "4.0.0"
+      "version": "4.0.1"
     },
     {
-      "bom-ref": "opentelemetry-api==1.43.0",
+      "bom-ref": "opentelemetry-api==1.45.3",
       "description": "OpenTelemetry Python API",
       "externalReferences": [
         {
@@ -2604,12 +2620,46 @@
         }
       ],
       "name": "opentelemetry-api",
-      "purl": "pkg:pypi/opentelemetry-api@1.43.0",
+      "purl": "pkg:pypi/opentelemetry-api@1.45.3",
       "type": "library",
-      "version": "1.43.0"
+      "version": "1.45.3"
     },
     {
-      "bom-ref": "opentelemetry-exporter-otlp==1.43.0",
+      "bom-ref": "opentelemetry-exporter-http-transport==0.66b3",
+      "description": "OpenTelemetry Exporters HTTP transport",
+      "externalReferences": [
+        {
+          "comment": "from packaging metadata Project-URL: Repository",
+          "type": "vcs",
+          "url": "https://github.com/open-telemetry/opentelemetry-python"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Homepage",
+          "type": "website",
+          "url": "https://github.com/open-telemetry/opentelemetry-python/tree/main/exporter/opentelemetry-exporter-http-transport"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "acknowledgement": "declared",
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "name": "opentelemetry-exporter-http-transport",
+      "properties": [
+        {
+          "name": "cdx:python:package:required-extra",
+          "value": "requests"
+        }
+      ],
+      "purl": "pkg:pypi/opentelemetry-exporter-http-transport@0.66b3",
+      "type": "library",
+      "version": "0.66b3"
+    },
+    {
+      "bom-ref": "opentelemetry-exporter-otlp==1.45.3",
       "description": "OpenTelemetry Collector Exporters",
       "externalReferences": [
         {
@@ -2632,12 +2682,40 @@
         }
       ],
       "name": "opentelemetry-exporter-otlp",
-      "purl": "pkg:pypi/opentelemetry-exporter-otlp@1.43.0",
+      "purl": "pkg:pypi/opentelemetry-exporter-otlp@1.45.3",
       "type": "library",
-      "version": "1.43.0"
+      "version": "1.45.3"
     },
     {
-      "bom-ref": "opentelemetry-exporter-otlp-proto-common==1.43.0",
+      "bom-ref": "opentelemetry-exporter-otlp-common==0.66b3",
+      "description": "OpenTelemetry OTLP HTTP export utilities",
+      "externalReferences": [
+        {
+          "comment": "from packaging metadata Project-URL: Repository",
+          "type": "vcs",
+          "url": "https://github.com/open-telemetry/opentelemetry-python"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Homepage",
+          "type": "website",
+          "url": "https://github.com/open-telemetry/opentelemetry-python/tree/main/exporter/opentelemetry-exporter-otlp-common"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "acknowledgement": "declared",
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "name": "opentelemetry-exporter-otlp-common",
+      "purl": "pkg:pypi/opentelemetry-exporter-otlp-common@0.66b3",
+      "type": "library",
+      "version": "0.66b3"
+    },
+    {
+      "bom-ref": "opentelemetry-exporter-otlp-proto-common==1.45.3",
       "description": "OpenTelemetry Protobuf encoding",
       "externalReferences": [
         {
@@ -2660,12 +2738,12 @@
         }
       ],
       "name": "opentelemetry-exporter-otlp-proto-common",
-      "purl": "pkg:pypi/opentelemetry-exporter-otlp-proto-common@1.43.0",
+      "purl": "pkg:pypi/opentelemetry-exporter-otlp-proto-common@1.45.3",
       "type": "library",
-      "version": "1.43.0"
+      "version": "1.45.3"
     },
     {
-      "bom-ref": "opentelemetry-exporter-otlp-proto-grpc==1.43.0",
+      "bom-ref": "opentelemetry-exporter-otlp-proto-grpc==1.45.3",
       "description": "OpenTelemetry Collector Protobuf over gRPC Exporter",
       "externalReferences": [
         {
@@ -2688,12 +2766,12 @@
         }
       ],
       "name": "opentelemetry-exporter-otlp-proto-grpc",
-      "purl": "pkg:pypi/opentelemetry-exporter-otlp-proto-grpc@1.43.0",
+      "purl": "pkg:pypi/opentelemetry-exporter-otlp-proto-grpc@1.45.3",
       "type": "library",
-      "version": "1.43.0"
+      "version": "1.45.3"
     },
     {
-      "bom-ref": "opentelemetry-exporter-otlp-proto-http==1.43.0",
+      "bom-ref": "opentelemetry-exporter-otlp-proto-http==1.45.3",
       "description": "OpenTelemetry Collector Protobuf over HTTP Exporter",
       "externalReferences": [
         {
@@ -2716,12 +2794,12 @@
         }
       ],
       "name": "opentelemetry-exporter-otlp-proto-http",
-      "purl": "pkg:pypi/opentelemetry-exporter-otlp-proto-http@1.43.0",
+      "purl": "pkg:pypi/opentelemetry-exporter-otlp-proto-http@1.45.3",
       "type": "library",
-      "version": "1.43.0"
+      "version": "1.45.3"
     },
     {
-      "bom-ref": "opentelemetry-instrumentation==0.64b0",
+      "bom-ref": "opentelemetry-instrumentation==0.66b3",
       "description": "Instrumentation Tools & Auto Instrumentation for OpenTelemetry Python",
       "externalReferences": [
         {
@@ -2744,12 +2822,12 @@
         }
       ],
       "name": "opentelemetry-instrumentation",
-      "purl": "pkg:pypi/opentelemetry-instrumentation@0.64b0",
+      "purl": "pkg:pypi/opentelemetry-instrumentation@0.66b3",
       "type": "library",
-      "version": "0.64b0"
+      "version": "0.66b3"
     },
     {
-      "bom-ref": "opentelemetry-instrumentation-celery==0.64b0",
+      "bom-ref": "opentelemetry-instrumentation-celery==0.66b3",
       "description": "OpenTelemetry Celery Instrumentation",
       "externalReferences": [
         {
@@ -2772,12 +2850,12 @@
         }
       ],
       "name": "opentelemetry-instrumentation-celery",
-      "purl": "pkg:pypi/opentelemetry-instrumentation-celery@0.64b0",
+      "purl": "pkg:pypi/opentelemetry-instrumentation-celery@0.66b3",
       "type": "library",
-      "version": "0.64b0"
+      "version": "0.66b3"
     },
     {
-      "bom-ref": "opentelemetry-instrumentation-dbapi==0.64b0",
+      "bom-ref": "opentelemetry-instrumentation-dbapi==0.66b3",
       "description": "OpenTelemetry Database API instrumentation",
       "externalReferences": [
         {
@@ -2800,12 +2878,12 @@
         }
       ],
       "name": "opentelemetry-instrumentation-dbapi",
-      "purl": "pkg:pypi/opentelemetry-instrumentation-dbapi@0.64b0",
+      "purl": "pkg:pypi/opentelemetry-instrumentation-dbapi@0.66b3",
       "type": "library",
-      "version": "0.64b0"
+      "version": "0.66b3"
     },
     {
-      "bom-ref": "opentelemetry-instrumentation-django==0.64b0",
+      "bom-ref": "opentelemetry-instrumentation-django==0.66b3",
       "description": "OpenTelemetry Instrumentation for Django",
       "externalReferences": [
         {
@@ -2828,12 +2906,12 @@
         }
       ],
       "name": "opentelemetry-instrumentation-django",
-      "purl": "pkg:pypi/opentelemetry-instrumentation-django@0.64b0",
+      "purl": "pkg:pypi/opentelemetry-instrumentation-django@0.66b3",
       "type": "library",
-      "version": "0.64b0"
+      "version": "0.66b3"
     },
     {
-      "bom-ref": "opentelemetry-instrumentation-logging==0.64b0",
+      "bom-ref": "opentelemetry-instrumentation-logging==0.66b3",
       "description": "OpenTelemetry Logging instrumentation",
       "externalReferences": [
         {
@@ -2856,12 +2934,12 @@
         }
       ],
       "name": "opentelemetry-instrumentation-logging",
-      "purl": "pkg:pypi/opentelemetry-instrumentation-logging@0.64b0",
+      "purl": "pkg:pypi/opentelemetry-instrumentation-logging@0.66b3",
       "type": "library",
-      "version": "0.64b0"
+      "version": "0.66b3"
     },
     {
-      "bom-ref": "opentelemetry-instrumentation-mysqlclient==0.64b0",
+      "bom-ref": "opentelemetry-instrumentation-mysqlclient==0.66b3",
       "description": "OpenTelemetry mysqlclient instrumentation",
       "externalReferences": [
         {
@@ -2884,12 +2962,12 @@
         }
       ],
       "name": "opentelemetry-instrumentation-mysqlclient",
-      "purl": "pkg:pypi/opentelemetry-instrumentation-mysqlclient@0.64b0",
+      "purl": "pkg:pypi/opentelemetry-instrumentation-mysqlclient@0.66b3",
       "type": "library",
-      "version": "0.64b0"
+      "version": "0.66b3"
     },
     {
-      "bom-ref": "opentelemetry-instrumentation-psycopg2==0.64b0",
+      "bom-ref": "opentelemetry-instrumentation-psycopg2==0.66b3",
       "description": "OpenTelemetry psycopg2 instrumentation",
       "externalReferences": [
         {
@@ -2912,12 +2990,12 @@
         }
       ],
       "name": "opentelemetry-instrumentation-psycopg2",
-      "purl": "pkg:pypi/opentelemetry-instrumentation-psycopg2@0.64b0",
+      "purl": "pkg:pypi/opentelemetry-instrumentation-psycopg2@0.66b3",
       "type": "library",
-      "version": "0.64b0"
+      "version": "0.66b3"
     },
     {
-      "bom-ref": "opentelemetry-instrumentation-redis==0.64b0",
+      "bom-ref": "opentelemetry-instrumentation-redis==0.66b3",
       "description": "OpenTelemetry Redis instrumentation",
       "externalReferences": [
         {
@@ -2940,12 +3018,12 @@
         }
       ],
       "name": "opentelemetry-instrumentation-redis",
-      "purl": "pkg:pypi/opentelemetry-instrumentation-redis@0.64b0",
+      "purl": "pkg:pypi/opentelemetry-instrumentation-redis@0.66b3",
       "type": "library",
-      "version": "0.64b0"
+      "version": "0.66b3"
     },
     {
-      "bom-ref": "opentelemetry-instrumentation-requests==0.64b0",
+      "bom-ref": "opentelemetry-instrumentation-requests==0.66b3",
       "description": "OpenTelemetry requests instrumentation",
       "externalReferences": [
         {
@@ -2968,12 +3046,12 @@
         }
       ],
       "name": "opentelemetry-instrumentation-requests",
-      "purl": "pkg:pypi/opentelemetry-instrumentation-requests@0.64b0",
+      "purl": "pkg:pypi/opentelemetry-instrumentation-requests@0.66b3",
       "type": "library",
-      "version": "0.64b0"
+      "version": "0.66b3"
     },
     {
-      "bom-ref": "opentelemetry-instrumentation-wsgi==0.64b0",
+      "bom-ref": "opentelemetry-instrumentation-wsgi==0.66b3",
       "description": "WSGI Middleware for OpenTelemetry",
       "externalReferences": [
         {
@@ -2996,12 +3074,12 @@
         }
       ],
       "name": "opentelemetry-instrumentation-wsgi",
-      "purl": "pkg:pypi/opentelemetry-instrumentation-wsgi@0.64b0",
+      "purl": "pkg:pypi/opentelemetry-instrumentation-wsgi@0.66b3",
       "type": "library",
-      "version": "0.64b0"
+      "version": "0.66b3"
     },
     {
-      "bom-ref": "opentelemetry-proto==1.43.0",
+      "bom-ref": "opentelemetry-proto==1.45.3",
       "description": "OpenTelemetry Python Proto",
       "externalReferences": [
         {
@@ -3024,12 +3102,12 @@
         }
       ],
       "name": "opentelemetry-proto",
-      "purl": "pkg:pypi/opentelemetry-proto@1.43.0",
+      "purl": "pkg:pypi/opentelemetry-proto@1.45.3",
       "type": "library",
-      "version": "1.43.0"
+      "version": "1.45.3"
     },
     {
-      "bom-ref": "opentelemetry-sdk==1.43.0",
+      "bom-ref": "opentelemetry-sdk==1.45.3",
       "description": "OpenTelemetry Python SDK",
       "externalReferences": [
         {
@@ -3052,12 +3130,12 @@
         }
       ],
       "name": "opentelemetry-sdk",
-      "purl": "pkg:pypi/opentelemetry-sdk@1.43.0",
+      "purl": "pkg:pypi/opentelemetry-sdk@1.45.3",
       "type": "library",
-      "version": "1.43.0"
+      "version": "1.45.3"
     },
     {
-      "bom-ref": "opentelemetry-semantic-conventions==0.64b0",
+      "bom-ref": "opentelemetry-semantic-conventions==0.66b3",
       "description": "OpenTelemetry Semantic Conventions",
       "externalReferences": [
         {
@@ -3080,12 +3158,12 @@
         }
       ],
       "name": "opentelemetry-semantic-conventions",
-      "purl": "pkg:pypi/opentelemetry-semantic-conventions@0.64b0",
+      "purl": "pkg:pypi/opentelemetry-semantic-conventions@0.66b3",
       "type": "library",
-      "version": "0.64b0"
+      "version": "0.66b3"
     },
     {
-      "bom-ref": "opentelemetry-util-http==0.64b0",
+      "bom-ref": "opentelemetry-util-http==0.66b3",
       "description": "Web util for OpenTelemetry",
       "externalReferences": [
         {
@@ -3108,12 +3186,12 @@
         }
       ],
       "name": "opentelemetry-util-http",
-      "purl": "pkg:pypi/opentelemetry-util-http@0.64b0",
+      "purl": "pkg:pypi/opentelemetry-util-http@0.66b3",
       "type": "library",
-      "version": "0.64b0"
+      "version": "0.66b3"
     },
     {
-      "bom-ref": "packaging==26.3",
+      "bom-ref": "packaging==26.4",
       "description": "Core utilities for Python packages",
       "externalReferences": [
         {
@@ -3134,12 +3212,12 @@
         }
       ],
       "name": "packaging",
-      "purl": "pkg:pypi/packaging@26.3",
+      "purl": "pkg:pypi/packaging@26.4",
       "type": "library",
-      "version": "26.3"
+      "version": "26.4"
     },
     {
-      "bom-ref": "pillow==12.3.0",
+      "bom-ref": "pillow==13.0.0",
       "description": "Python Imaging Library (fork)",
       "externalReferences": [
         {
@@ -3158,6 +3236,11 @@
           "url": "https://github.com/python-pillow/Pillow"
         },
         {
+          "comment": "from packaging metadata Project-URL: Security",
+          "type": "other",
+          "url": "https://pillow.readthedocs.io/en/stable/handbook/security.html"
+        },
+        {
           "comment": "from packaging metadata Project-URL: Release notes",
           "type": "other",
           "url": "https://pillow.readthedocs.io/en/stable/releasenotes/index.html"
@@ -3165,7 +3248,7 @@
         {
           "comment": "from packaging metadata Project-URL: Funding",
           "type": "other",
-          "url": "https://tidelift.com/subscription/pkg/pypi-pillow?utm_source=pypi-pillow&utm_medium=pypi"
+          "url": "https://tidelift.com/lifter/search/pypi/pillow"
         },
         {
           "comment": "from packaging metadata Project-URL: Changelog",
@@ -3175,7 +3258,7 @@
         {
           "comment": "from packaging metadata Project-URL: Homepage",
           "type": "website",
-          "url": "https://python-pillow.github.io"
+          "url": "https://python-pillow.org"
         }
       ],
       "licenses": [
@@ -3187,9 +3270,9 @@
         }
       ],
       "name": "pillow",
-      "purl": "pkg:pypi/pillow@12.3.0",
+      "purl": "pkg:pypi/pillow@13.0.0",
       "type": "library",
-      "version": "12.3.0"
+      "version": "13.0.0"
     },
     {
       "bom-ref": "prometheus_client==0.25.0",
@@ -3399,7 +3482,7 @@
       "version": "2.9.13"
     },
     {
-      "bom-ref": "pycparser==3.0",
+      "bom-ref": "pycparser==3.12",
       "description": "C parser in Python",
       "externalReferences": [
         {
@@ -3417,9 +3500,9 @@
         }
       ],
       "name": "pycparser",
-      "purl": "pkg:pypi/pycparser@3.0",
+      "purl": "pkg:pypi/pycparser@3.12",
       "type": "library",
-      "version": "3.0"
+      "version": "3.12"
     },
     {
       "bom-ref": "python-crontab==3.4.0",
@@ -3476,7 +3559,7 @@
       "version": "2.9.0.post0"
     },
     {
-      "bom-ref": "python-ipware==4.1.1",
+      "bom-ref": "python-ipware==5.0.1",
       "description": "A Python package to retrieve a client's real IP address.",
       "externalReferences": [
         {
@@ -3514,9 +3597,9 @@
         }
       ],
       "name": "python-ipware",
-      "purl": "pkg:pypi/python-ipware@4.1.1",
+      "purl": "pkg:pypi/python-ipware@5.0.1",
       "type": "library",
-      "version": "4.1.1"
+      "version": "5.0.1"
     },
     {
       "bom-ref": "python-slugify==8.0.4",
@@ -3570,9 +3653,29 @@
       "version": "3.2.0"
     },
     {
-      "bom-ref": "pyuwsgi==2.0.30.post1",
+      "bom-ref": "pyuwsgi==2.0.31",
       "description": "The uWSGI server",
       "externalReferences": [
+        {
+          "comment": "from packaging metadata Project-URL: Documentation",
+          "type": "documentation",
+          "url": "https://uwsgi-docs.readthedocs.io/en/latest/"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Issues",
+          "type": "issue-tracker",
+          "url": "https://github.com/lincolnloop/pyuwsgi-wheels/issues"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Source",
+          "type": "other",
+          "url": "https://github.com/lincolnloop/pyuwsgi-wheels"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Upstream",
+          "type": "other",
+          "url": "https://github.com/unbit/uwsgi"
+        },
         {
           "comment": "from packaging metadata: Home-page",
           "type": "website",
@@ -3588,12 +3691,12 @@
         }
       ],
       "name": "pyuwsgi",
-      "purl": "pkg:pypi/pyuwsgi@2.0.30.post1",
+      "purl": "pkg:pypi/pyuwsgi@2.0.31",
       "type": "library",
-      "version": "2.0.30.post1"
+      "version": "2.0.31"
     },
     {
-      "bom-ref": "redis==8.1.0",
+      "bom-ref": "redis==8.2.0",
       "description": "Python client for Redis database and key-value store",
       "externalReferences": [
         {
@@ -3637,9 +3740,9 @@
           "value": "hiredis"
         }
       ],
-      "purl": "pkg:pypi/redis@8.1.0",
+      "purl": "pkg:pypi/redis@8.2.0",
       "type": "library",
-      "version": "8.1.0"
+      "version": "8.2.0"
     },
     {
       "bom-ref": "referencing==0.37.0",
@@ -3695,7 +3798,7 @@
       "version": "0.37.0"
     },
     {
-      "bom-ref": "regex==2026.9.29",
+      "bom-ref": "regex==2026.12.2",
       "description": "Alternative regular expression module, to replace re.",
       "externalReferences": [
         {
@@ -3711,9 +3814,9 @@
         }
       ],
       "name": "regex",
-      "purl": "pkg:pypi/regex@2026.9.29",
+      "purl": "pkg:pypi/regex@2026.12.2",
       "type": "library",
-      "version": "2026.9.29"
+      "version": "2026.12.2"
     },
     {
       "bom-ref": "requests==2.34.2",
@@ -3779,7 +3882,7 @@
       "version": "2.0.0"
     },
     {
-      "bom-ref": "rpds-py==2026.6.3",
+      "bom-ref": "rpds-py==2026.9.1",
       "description": "Python bindings to Rust's persistent data structures (rpds)",
       "externalReferences": [
         {
@@ -3827,9 +3930,9 @@
         }
       ],
       "name": "rpds-py",
-      "purl": "pkg:pypi/rpds-py@2026.6.3",
+      "purl": "pkg:pypi/rpds-py@2026.9.1",
       "type": "library",
-      "version": "2026.6.3"
+      "version": "2026.9.1"
     },
     {
       "bom-ref": "six==1.17.0",
@@ -3884,7 +3987,7 @@
       "version": "5.0.3"
     },
     {
-      "bom-ref": "social-auth-app-django==6.0.1",
+      "bom-ref": "social-auth-app-django==8.2.0",
       "description": "Python Social Authentication, Django integration.",
       "externalReferences": [
         {
@@ -3912,12 +4015,12 @@
         }
       ],
       "name": "social-auth-app-django",
-      "purl": "pkg:pypi/social-auth-app-django@6.0.1",
+      "purl": "pkg:pypi/social-auth-app-django@8.2.0",
       "type": "library",
-      "version": "6.0.1"
+      "version": "8.2.0"
     },
     {
-      "bom-ref": "social-auth-core==5.2.0",
+      "bom-ref": "social-auth-core==7.3.0",
       "description": "Python social authentication made simple.",
       "externalReferences": [
         {
@@ -3951,12 +4054,12 @@
           "value": "saml"
         }
       ],
-      "purl": "pkg:pypi/social-auth-core@5.2.0",
+      "purl": "pkg:pypi/social-auth-core@7.3.0",
       "type": "library",
-      "version": "5.2.0"
+      "version": "7.3.0"
     },
     {
-      "bom-ref": "sqlparse==0.6.0",
+      "bom-ref": "sqlparse==0.6.1",
       "description": "A non-validating SQL parser.",
       "externalReferences": [
         {
@@ -3994,9 +4097,9 @@
         }
       ],
       "name": "sqlparse",
-      "purl": "pkg:pypi/sqlparse@0.6.0",
+      "purl": "pkg:pypi/sqlparse@0.6.1",
       "type": "library",
-      "version": "0.6.0"
+      "version": "0.6.1"
     },
     {
       "bom-ref": "structlog==26.1.0",
@@ -4166,7 +4269,7 @@
       "version": "4.16.0"
     },
     {
-      "bom-ref": "tzdata==2026.5",
+      "bom-ref": "tzdata==2026.6",
       "description": "Provider of IANA time zone data",
       "externalReferences": [
         {
@@ -4199,12 +4302,12 @@
         }
       ],
       "name": "tzdata",
-      "purl": "pkg:pypi/tzdata@2026.5",
+      "purl": "pkg:pypi/tzdata@2026.6",
       "type": "library",
-      "version": "2026.5"
+      "version": "2026.6"
     },
     {
-      "bom-ref": "tzlocal==5.4.4",
+      "bom-ref": "tzlocal==5.4.5",
       "description": "tzinfo object for the local timezone",
       "externalReferences": [
         {
@@ -4232,9 +4335,9 @@
         }
       ],
       "name": "tzlocal",
-      "purl": "pkg:pypi/tzlocal@5.4.4",
+      "purl": "pkg:pypi/tzlocal@5.4.5",
       "type": "library",
-      "version": "5.4.4"
+      "version": "5.4.5"
     },
     {
       "bom-ref": "uritemplate==4.2.0",
@@ -4323,7 +4426,7 @@
       "version": "5.1.0"
     },
     {
-      "bom-ref": "wcwidth==0.9.1",
+      "bom-ref": "wcwidth==0.9.6",
       "description": "Measures the displayed width of unicode strings in a terminal",
       "externalReferences": [
         {
@@ -4341,9 +4444,9 @@
         }
       ],
       "name": "wcwidth",
-      "purl": "pkg:pypi/wcwidth@0.9.1",
+      "purl": "pkg:pypi/wcwidth@0.9.6",
       "type": "library",
-      "version": "0.9.1"
+      "version": "0.9.6"
     },
     {
       "bom-ref": "websocket-client==1.9.2",
@@ -4384,7 +4487,7 @@
       "version": "1.9.2"
     },
     {
-      "bom-ref": "wrapt==2.5.0",
+      "bom-ref": "wrapt==2.5.2",
       "description": "Module for decorators, wrappers and monkey patching.",
       "externalReferences": [
         {
@@ -4417,9 +4520,9 @@
         }
       ],
       "name": "wrapt",
-      "purl": "pkg:pypi/wrapt@2.5.0",
+      "purl": "pkg:pypi/wrapt@2.5.2",
       "type": "library",
-      "version": "2.5.0"
+      "version": "2.5.2"
     },
     {
       "bom-ref": "yarl==1.25.1",
@@ -4483,18 +4586,18 @@
   "dependencies": [
     {
       "dependsOn": [
-        "asgiref==3.12.1",
-        "sqlparse==0.6.0",
-        "tzdata==2026.5"
+        "asgiref==3.13.0",
+        "sqlparse==0.6.1",
+        "tzdata==2026.6"
       ],
-      "ref": "Django==5.2.17"
+      "ref": "Django==5.2.20"
     },
     {
       "dependsOn": [
         "gitdb==4.0.12",
         "typing_extensions==4.16.0"
       ],
-      "ref": "GitPython==3.1.62"
+      "ref": "GitPython==3.2.1"
     },
     {
       "dependsOn": [
@@ -4504,7 +4607,7 @@
     },
     {
       "dependsOn": [
-        "PyYAML==6.0.3"
+        "PyYAML==6.0.4"
       ],
       "ref": "Markdown==3.10.3"
     },
@@ -4519,7 +4622,7 @@
       "ref": "PyJWT==2.15.1"
     },
     {
-      "ref": "PyYAML==6.0.3"
+      "ref": "PyYAML==6.0.4"
     },
     {
       "ref": "aiohappyeyeballs==2.7.1"
@@ -4530,12 +4633,12 @@
         "aiosignal==1.4.0",
         "attrs==26.1.0",
         "frozenlist==1.8.0",
-        "multidict==6.9.1",
+        "multidict==7.2.1",
         "propcache==0.5.4",
         "typing_extensions==4.16.0",
         "yarl==1.25.1"
       ],
-      "ref": "aiohttp==3.14.3"
+      "ref": "aiohttp==3.14.5"
     },
     {
       "dependsOn": [
@@ -4545,78 +4648,78 @@
       "ref": "aiosignal==1.4.0"
     },
     {
-      "ref": "alembic-runner==0.2.0"
+      "ref": "alembic-runner==0.3.0"
     },
     {
       "dependsOn": [
         "vine==5.1.0"
       ],
-      "ref": "amqp==5.4.0"
+      "ref": "amqp==5.4.2"
     },
     {
       "dependsOn": [
-        "typing_extensions==4.16.0"
+        "packaging==26.4"
       ],
-      "ref": "asgiref==3.12.1"
+      "ref": "asgiref==3.13.0"
     },
     {
       "ref": "attrs==26.1.0"
     },
     {
-      "ref": "billiard==4.3.0"
+      "ref": "billiard==4.3.2"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
-        "billiard==4.3.0",
+        "Django==5.2.20",
+        "billiard==4.3.2",
         "click-didyoumean==0.3.1",
         "click-plugins==1.1.1.2",
-        "click-repl==0.4.0",
-        "click==8.5.0",
+        "click-repl==0.4.1",
+        "click==8.5.1",
         "cryptography==50.0.2",
-        "grpcio==1.84.0",
-        "kombu==5.6.2",
+        "grpcio==1.86.0",
+        "kombu==5.7.0",
         "python-dateutil==2.9.0.post0",
-        "tzlocal==5.4.4",
+        "tzlocal==5.4.5",
         "urllib3==2.8.0",
         "vine==5.1.0"
       ],
       "ref": "celery==5.6.3"
     },
     {
-      "ref": "certifi==2026.7.22"
+      "ref": "certifi==2026.11.20"
     },
     {
       "dependsOn": [
-        "pycparser==3.0"
+        "pycparser==3.12"
       ],
       "ref": "cffi==2.1.1"
     },
     {
-      "ref": "charset-normalizer==3.5.2"
+      "ref": "charset-normalizer==3.5.3"
     },
     {
       "dependsOn": [
-        "click==8.5.0"
+        "click==8.5.1"
       ],
       "ref": "click-didyoumean==0.3.1"
     },
     {
       "dependsOn": [
-        "click==8.5.0"
+        "click==8.5.1"
       ],
       "ref": "click-plugins==1.1.1.2"
     },
     {
       "dependsOn": [
-        "click==8.5.0",
+        "click==8.5.1",
         "prompt_toolkit==3.0.53",
         "typing_extensions==4.16.0"
       ],
-      "ref": "click-repl==0.4.0"
+      "ref": "click-repl==0.4.1"
     },
     {
-      "ref": "click==8.5.0"
+      "ref": "click==8.5.1"
     },
     {
       "ref": "cron-descriptor==1.4.5"
@@ -4636,116 +4739,116 @@
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
+        "Django==5.2.20",
         "celery==5.6.3",
         "cron-descriptor==1.4.5",
         "django-timezone-field==7.2.2",
         "python-crontab==3.4.0",
-        "tzdata==2026.5"
+        "tzdata==2026.6"
       ],
       "ref": "django-celery-beat==2.9.0"
     },
     {
       "dependsOn": [
-        "redis==8.1.0"
+        "redis==8.2.0"
       ],
       "ref": "django-constance==4.3.5"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
-        "asgiref==3.12.1"
+        "Django==5.2.20",
+        "asgiref==3.13.0"
       ],
       "ref": "django-cors-headers==4.9.0"
     },
     {
       "dependsOn": [
-        "Django==5.2.17"
+        "Django==5.2.20"
       ],
       "ref": "django-db-file-storage==0.5.6.1"
     },
     {
       "dependsOn": [
-        "Django==5.2.17"
+        "Django==5.2.20"
       ],
       "ref": "django-extensions==4.1"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
-        "djangorestframework==3.17.2"
+        "Django==5.2.20",
+        "djangorestframework==3.18.3"
       ],
       "ref": "django-filter==25.2"
     },
     {
       "dependsOn": [
-        "Django==5.2.17"
+        "Django==5.2.20"
       ],
       "ref": "django-health-check==3.20.8"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
-        "python-ipware==4.1.1"
+        "Django==5.2.20",
+        "python-ipware==5.0.1"
       ],
-      "ref": "django-ipware==8.0.0"
+      "ref": "django-ipware==9.0.1"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
+        "Django==5.2.20",
         "Jinja2==3.1.6"
       ],
       "ref": "django-jinja==2.11.0"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
+        "Django==5.2.20",
         "prometheus_client==0.25.0"
       ],
       "ref": "django-prometheus==2.5.0"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
-        "redis==8.1.0",
+        "Django==5.2.20",
+        "redis==8.2.0",
         "typing_extensions==4.16.0"
       ],
       "ref": "django-redis==7.0.0"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
-        "gprof2dot==2025.4.14",
-        "sqlparse==0.6.0"
+        "Django==5.2.20",
+        "gprof2dot==2026.12.5",
+        "sqlparse==0.6.1"
       ],
       "ref": "django-silk==5.5.2"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
-        "asgiref==3.12.1",
+        "Django==5.2.20",
+        "asgiref==3.13.0",
         "celery==5.6.3",
         "django-extensions==4.1",
-        "django-ipware==8.0.0",
+        "django-ipware==9.0.1",
         "structlog==26.1.0"
       ],
       "ref": "django-structlog==10.1.0"
     },
     {
       "dependsOn": [
-        "Django==5.2.17"
+        "Django==5.2.20"
       ],
       "ref": "django-tables2==3.0.1"
     },
     {
       "dependsOn": [
-        "Django==5.2.17"
+        "Django==5.2.20"
       ],
       "ref": "django-taggit==6.1.0"
     },
     {
       "dependsOn": [
-        "Django==5.2.17"
+        "Django==5.2.20"
       ],
       "ref": "django-timezone-field==7.2.2"
     },
@@ -4754,37 +4857,37 @@
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
-        "pyuwsgi==2.0.30.post1"
+        "Django==5.2.20",
+        "pyuwsgi==2.0.31"
       ],
       "ref": "django-webserver==1.2.0"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
+        "Django==5.2.20",
         "celery==5.6.3"
       ],
       "ref": "django_celery_results==2.6.0"
     },
     {
       "dependsOn": [
-        "Django==5.2.17"
+        "Django==5.2.20"
       ],
-      "ref": "djangorestframework==3.17.2"
+      "ref": "djangorestframework==3.18.3"
     },
     {
       "dependsOn": [
-        "Django==5.2.17"
+        "Django==5.2.20"
       ],
-      "ref": "drf-spectacular-sidecar==2026.10.1"
+      "ref": "drf-spectacular-sidecar==2026.9.1"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
-        "PyYAML==6.0.3",
-        "djangorestframework==3.17.2",
-        "drf-spectacular-sidecar==2026.10.1",
-        "inflection==0.5.1",
+        "Django==5.2.20",
+        "PyYAML==6.0.4",
+        "djangorestframework==3.18.3",
+        "drf-spectacular-sidecar==2026.9.1",
+        "inflection==0.6.1",
         "jsonschema==4.26.0",
         "typing_extensions==4.16.0",
         "uritemplate==4.2.0"
@@ -4792,7 +4895,7 @@
       "ref": "drf-spectacular==0.29.0"
     },
     {
-      "ref": "durationpy==0.11"
+      "ref": "durationpy==0.12"
     },
     {
       "ref": "emoji==2.15.0"
@@ -4808,24 +4911,24 @@
     },
     {
       "dependsOn": [
-        "grpcio==1.84.0",
+        "grpcio==1.86.0",
         "protobuf==7.36.2"
       ],
-      "ref": "googleapis-common-protos==1.75.5"
+      "ref": "googleapis-common-protos==1.76.0"
     },
     {
-      "ref": "gprof2dot==2025.4.14"
+      "ref": "gprof2dot==2026.12.5"
     },
     {
       "ref": "graphene-django-optimizer==0.10.0"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
+        "Django==5.2.20",
         "django-filter==25.2",
-        "djangorestframework==3.17.2",
+        "djangorestframework==3.18.3",
         "graphene==3.4.3",
-        "graphql-core==3.2.13",
+        "graphql-core==3.2.14",
         "graphql-relay==3.2.0",
         "promise==2.3",
         "text-unidecode==1.3"
@@ -4834,7 +4937,7 @@
     },
     {
       "dependsOn": [
-        "graphql-core==3.2.13",
+        "graphql-core==3.2.14",
         "graphql-relay==3.2.0",
         "python-dateutil==2.9.0.post0",
         "typing_extensions==4.16.0"
@@ -4845,11 +4948,11 @@
       "dependsOn": [
         "typing_extensions==4.16.0"
       ],
-      "ref": "graphql-core==3.2.13"
+      "ref": "graphql-core==3.2.14"
     },
     {
       "dependsOn": [
-        "graphql-core==3.2.13",
+        "graphql-core==3.2.14",
         "typing_extensions==4.16.0"
       ],
       "ref": "graphql-relay==3.2.0"
@@ -4858,13 +4961,13 @@
       "dependsOn": [
         "typing_extensions==4.16.0"
       ],
-      "ref": "grpcio==1.84.0"
+      "ref": "grpcio==1.86.0"
     },
     {
-      "ref": "idna==3.20"
+      "ref": "idna==3.21"
     },
     {
-      "ref": "inflection==0.5.1"
+      "ref": "inflection==0.6.1"
     },
     {
       "dependsOn": [
@@ -4875,33 +4978,33 @@
     {
       "dependsOn": [
         "attrs==26.1.0",
-        "idna==3.20",
+        "idna==3.21",
         "jsonschema-specifications==2025.9.1",
         "referencing==0.37.0",
-        "rpds-py==2026.6.3"
+        "rpds-py==2026.9.1"
       ],
       "ref": "jsonschema==4.26.0"
     },
     {
       "dependsOn": [
-        "PyYAML==6.0.3",
-        "amqp==5.4.0",
-        "grpcio==1.84.0",
-        "packaging==26.3",
+        "PyYAML==6.0.4",
+        "amqp==5.4.2",
+        "grpcio==1.86.0",
+        "packaging==26.4",
         "protobuf==7.36.2",
-        "redis==8.1.0",
-        "tzdata==2026.5",
+        "redis==8.2.0",
+        "tzdata==2026.6",
         "urllib3==2.8.0",
         "vine==5.1.0"
       ],
-      "ref": "kombu==5.6.2"
+      "ref": "kombu==5.7.0"
     },
     {
       "dependsOn": [
-        "PyYAML==6.0.3",
-        "aiohttp==3.14.3",
-        "certifi==2026.7.22",
-        "durationpy==0.11",
+        "PyYAML==6.0.4",
+        "aiohttp==3.14.5",
+        "certifi==2026.11.20",
+        "durationpy==0.12",
         "python-dateutil==2.9.0.post0",
         "requests-oauthlib==2.0.0",
         "requests==2.34.2",
@@ -4912,18 +5015,15 @@
       "ref": "kubernetes==36.0.3"
     },
     {
-      "dependsOn": [
-        "typing_extensions==4.16.0"
-      ],
-      "ref": "multidict==6.9.1"
+      "ref": "multidict==7.2.1"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
-        "GitPython==3.1.62",
+        "Django==5.2.20",
+        "GitPython==3.2.1",
         "Jinja2==3.1.6",
         "Markdown==3.10.3",
-        "PyYAML==6.0.3",
+        "PyYAML==6.0.4",
         "celery==5.6.3",
         "cryptography==50.0.2",
         "django-ajax-tables==1.1.1",
@@ -4945,7 +5045,8 @@
         "django-tree-queries==0.24.0",
         "django-webserver==1.2.0",
         "django_celery_results==2.6.0",
-        "djangorestframework==3.17.2",
+        "djangorestframework==3.18.3",
+        "drf-spectacular-sidecar==2026.9.1",
         "drf-spectacular==0.29.0",
         "emoji==2.15.0",
         "graphene-django-optimizer==0.10.0",
@@ -4953,32 +5054,32 @@
         "jsonschema==4.26.0",
         "kubernetes==36.0.3",
         "netaddr==1.3.0",
-        "netutils==1.19.2",
-        "nh3==0.3.7",
-        "opentelemetry-exporter-otlp==1.43.0",
-        "opentelemetry-instrumentation-celery==0.64b0",
-        "opentelemetry-instrumentation-dbapi==0.64b0",
-        "opentelemetry-instrumentation-django==0.64b0",
-        "opentelemetry-instrumentation-logging==0.64b0",
-        "opentelemetry-instrumentation-mysqlclient==0.64b0",
-        "opentelemetry-instrumentation-psycopg2==0.64b0",
-        "opentelemetry-instrumentation-redis==0.64b0",
-        "opentelemetry-instrumentation-requests==0.64b0",
-        "opentelemetry-instrumentation-wsgi==0.64b0",
-        "opentelemetry-sdk==1.43.0",
-        "packaging==26.3",
-        "pillow==12.3.0",
+        "netutils==1.19.3",
+        "nh3==0.3.8",
+        "opentelemetry-exporter-otlp==1.45.3",
+        "opentelemetry-instrumentation-celery==0.66b3",
+        "opentelemetry-instrumentation-dbapi==0.66b3",
+        "opentelemetry-instrumentation-django==0.66b3",
+        "opentelemetry-instrumentation-logging==0.66b3",
+        "opentelemetry-instrumentation-mysqlclient==0.66b3",
+        "opentelemetry-instrumentation-psycopg2==0.66b3",
+        "opentelemetry-instrumentation-redis==0.66b3",
+        "opentelemetry-instrumentation-requests==0.66b3",
+        "opentelemetry-instrumentation-wsgi==0.66b3",
+        "opentelemetry-sdk==1.45.3",
+        "packaging==26.4",
+        "pillow==13.0.0",
         "prometheus_client==0.25.0",
         "psycopg2-binary==2.9.13",
         "python-slugify==8.0.4",
-        "pyuwsgi==2.0.30.post1",
-        "regex==2026.9.29",
-        "social-auth-app-django==6.0.1",
-        "social-auth-core==5.2.0",
+        "pyuwsgi==2.0.31",
+        "regex==2026.12.2",
+        "social-auth-app-django==8.2.0",
+        "social-auth-core==7.3.0",
         "svgwrite==1.4.3",
         "urllib3==2.8.0"
       ],
-      "ref": "nautobot==3.2.6"
+      "ref": "nautobot==3.2.11"
     },
     {
       "ref": "netaddr==1.3.0"
@@ -4987,195 +5088,211 @@
       "dependsOn": [
         "Jinja2==3.1.6",
         "jsonschema==4.26.0",
-        "rpds-py==2026.6.3"
+        "rpds-py==2026.9.1"
       ],
-      "ref": "netutils==1.19.2"
+      "ref": "netutils==1.19.3"
     },
     {
-      "ref": "nh3==0.3.7"
+      "ref": "nh3==0.3.8"
     },
     {
       "dependsOn": [
         "PyJWT==2.15.1",
         "cryptography==50.0.2"
       ],
-      "ref": "oauthlib==4.0.0"
+      "ref": "oauthlib==4.0.1"
     },
     {
       "dependsOn": [
         "typing_extensions==4.16.0"
       ],
-      "ref": "opentelemetry-api==1.43.0"
+      "ref": "opentelemetry-api==1.45.3"
     },
     {
       "dependsOn": [
-        "opentelemetry-proto==1.43.0"
+        "opentelemetry-api==1.45.3",
+        "requests==2.34.2",
+        "urllib3==2.8.0"
       ],
-      "ref": "opentelemetry-exporter-otlp-proto-common==1.43.0"
+      "ref": "opentelemetry-exporter-http-transport==0.66b3"
     },
     {
       "dependsOn": [
-        "googleapis-common-protos==1.75.5",
-        "grpcio==1.84.0",
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-exporter-otlp-proto-common==1.43.0",
-        "opentelemetry-proto==1.43.0",
-        "opentelemetry-sdk==1.43.0",
+        "opentelemetry-exporter-http-transport==0.66b3",
+        "opentelemetry-sdk==1.45.3"
+      ],
+      "ref": "opentelemetry-exporter-otlp-common==0.66b3"
+    },
+    {
+      "dependsOn": [
+        "opentelemetry-proto==1.45.3"
+      ],
+      "ref": "opentelemetry-exporter-otlp-proto-common==1.45.3"
+    },
+    {
+      "dependsOn": [
+        "googleapis-common-protos==1.76.0",
+        "grpcio==1.86.0",
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-exporter-otlp-common==0.66b3",
+        "opentelemetry-exporter-otlp-proto-common==1.45.3",
+        "opentelemetry-proto==1.45.3",
+        "opentelemetry-sdk==1.45.3",
         "typing_extensions==4.16.0"
       ],
-      "ref": "opentelemetry-exporter-otlp-proto-grpc==1.43.0"
+      "ref": "opentelemetry-exporter-otlp-proto-grpc==1.45.3"
     },
     {
       "dependsOn": [
-        "googleapis-common-protos==1.75.5",
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-exporter-otlp-proto-common==1.43.0",
-        "opentelemetry-proto==1.43.0",
-        "opentelemetry-sdk==1.43.0",
+        "googleapis-common-protos==1.76.0",
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-exporter-http-transport==0.66b3",
+        "opentelemetry-exporter-otlp-common==0.66b3",
+        "opentelemetry-exporter-otlp-proto-common==1.45.3",
+        "opentelemetry-proto==1.45.3",
+        "opentelemetry-sdk==1.45.3",
         "requests==2.34.2",
         "typing_extensions==4.16.0"
       ],
-      "ref": "opentelemetry-exporter-otlp-proto-http==1.43.0"
+      "ref": "opentelemetry-exporter-otlp-proto-http==1.45.3"
     },
     {
       "dependsOn": [
-        "opentelemetry-exporter-otlp-proto-grpc==1.43.0",
-        "opentelemetry-exporter-otlp-proto-http==1.43.0"
+        "opentelemetry-exporter-otlp-proto-grpc==1.45.3",
+        "opentelemetry-exporter-otlp-proto-http==1.45.3"
       ],
-      "ref": "opentelemetry-exporter-otlp==1.43.0"
+      "ref": "opentelemetry-exporter-otlp==1.45.3"
     },
     {
       "dependsOn": [
         "celery==5.6.3",
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-instrumentation==0.64b0",
-        "opentelemetry-semantic-conventions==0.64b0"
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-instrumentation==0.66b3",
+        "opentelemetry-semantic-conventions==0.66b3"
       ],
-      "ref": "opentelemetry-instrumentation-celery==0.64b0"
+      "ref": "opentelemetry-instrumentation-celery==0.66b3"
     },
     {
       "dependsOn": [
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-instrumentation==0.64b0",
-        "opentelemetry-semantic-conventions==0.64b0",
-        "wrapt==2.5.0"
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-instrumentation==0.66b3",
+        "opentelemetry-semantic-conventions==0.66b3",
+        "wrapt==2.5.2"
       ],
-      "ref": "opentelemetry-instrumentation-dbapi==0.64b0"
+      "ref": "opentelemetry-instrumentation-dbapi==0.66b3"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-instrumentation-wsgi==0.64b0",
-        "opentelemetry-instrumentation==0.64b0",
-        "opentelemetry-semantic-conventions==0.64b0",
-        "opentelemetry-util-http==0.64b0"
+        "Django==5.2.20",
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-instrumentation-wsgi==0.66b3",
+        "opentelemetry-instrumentation==0.66b3",
+        "opentelemetry-semantic-conventions==0.66b3",
+        "opentelemetry-util-http==0.66b3"
       ],
-      "ref": "opentelemetry-instrumentation-django==0.64b0"
+      "ref": "opentelemetry-instrumentation-django==0.66b3"
     },
     {
       "dependsOn": [
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-instrumentation==0.64b0",
-        "opentelemetry-semantic-conventions==0.64b0"
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-instrumentation==0.66b3",
+        "opentelemetry-semantic-conventions==0.66b3"
       ],
-      "ref": "opentelemetry-instrumentation-logging==0.64b0"
+      "ref": "opentelemetry-instrumentation-logging==0.66b3"
     },
     {
       "dependsOn": [
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-instrumentation-dbapi==0.64b0",
-        "opentelemetry-instrumentation==0.64b0"
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-instrumentation-dbapi==0.66b3",
+        "opentelemetry-instrumentation==0.66b3"
       ],
-      "ref": "opentelemetry-instrumentation-mysqlclient==0.64b0"
+      "ref": "opentelemetry-instrumentation-mysqlclient==0.66b3"
     },
     {
       "dependsOn": [
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-instrumentation-dbapi==0.64b0",
-        "opentelemetry-instrumentation==0.64b0",
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-instrumentation-dbapi==0.66b3",
+        "opentelemetry-instrumentation==0.66b3",
         "psycopg2-binary==2.9.13"
       ],
-      "ref": "opentelemetry-instrumentation-psycopg2==0.64b0"
+      "ref": "opentelemetry-instrumentation-psycopg2==0.66b3"
     },
     {
       "dependsOn": [
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-instrumentation==0.64b0",
-        "opentelemetry-semantic-conventions==0.64b0",
-        "redis==8.1.0",
-        "wrapt==2.5.0"
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-instrumentation==0.66b3",
+        "opentelemetry-semantic-conventions==0.66b3",
+        "redis==8.2.0",
+        "wrapt==2.5.2"
       ],
-      "ref": "opentelemetry-instrumentation-redis==0.64b0"
+      "ref": "opentelemetry-instrumentation-redis==0.66b3"
     },
     {
       "dependsOn": [
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-instrumentation==0.64b0",
-        "opentelemetry-semantic-conventions==0.64b0",
-        "opentelemetry-util-http==0.64b0",
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-instrumentation==0.66b3",
+        "opentelemetry-semantic-conventions==0.66b3",
+        "opentelemetry-util-http==0.66b3",
         "requests==2.34.2"
       ],
-      "ref": "opentelemetry-instrumentation-requests==0.64b0"
+      "ref": "opentelemetry-instrumentation-requests==0.66b3"
     },
     {
       "dependsOn": [
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-instrumentation==0.64b0",
-        "opentelemetry-semantic-conventions==0.64b0",
-        "opentelemetry-util-http==0.64b0"
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-instrumentation==0.66b3",
+        "opentelemetry-semantic-conventions==0.66b3",
+        "opentelemetry-util-http==0.66b3"
       ],
-      "ref": "opentelemetry-instrumentation-wsgi==0.64b0"
+      "ref": "opentelemetry-instrumentation-wsgi==0.66b3"
     },
     {
       "dependsOn": [
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-semantic-conventions==0.64b0",
-        "packaging==26.3",
-        "wrapt==2.5.0"
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-semantic-conventions==0.66b3",
+        "packaging==26.4",
+        "wrapt==2.5.2"
       ],
-      "ref": "opentelemetry-instrumentation==0.64b0"
+      "ref": "opentelemetry-instrumentation==0.66b3"
     },
     {
       "dependsOn": [
         "protobuf==7.36.2"
       ],
-      "ref": "opentelemetry-proto==1.43.0"
+      "ref": "opentelemetry-proto==1.45.3"
     },
     {
       "dependsOn": [
-        "PyYAML==6.0.3",
-        "jsonschema==4.26.0",
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-semantic-conventions==0.64b0",
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-semantic-conventions==0.66b3",
         "typing_extensions==4.16.0"
       ],
-      "ref": "opentelemetry-sdk==1.43.0"
+      "ref": "opentelemetry-sdk==1.45.3"
     },
     {
       "dependsOn": [
-        "opentelemetry-api==1.43.0",
+        "opentelemetry-api==1.45.3",
         "typing_extensions==4.16.0"
       ],
-      "ref": "opentelemetry-semantic-conventions==0.64b0"
+      "ref": "opentelemetry-semantic-conventions==0.66b3"
     },
     {
-      "ref": "opentelemetry-util-http==0.64b0"
+      "ref": "opentelemetry-util-http==0.66b3"
     },
     {
-      "ref": "packaging==26.3"
+      "ref": "packaging==26.4"
     },
     {
       "dependsOn": [
         "defusedxml==0.7.1",
-        "packaging==26.3"
+        "packaging==26.4"
       ],
-      "ref": "pillow==12.3.0"
+      "ref": "pillow==13.0.0"
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
-        "aiohttp==3.14.3"
+        "Django==5.2.20",
+        "aiohttp==3.14.5"
       ],
       "ref": "prometheus_client==0.25.0"
     },
@@ -5187,7 +5304,7 @@
     },
     {
       "dependsOn": [
-        "wcwidth==0.9.1"
+        "wcwidth==0.9.6"
       ],
       "ref": "prompt_toolkit==3.0.53"
     },
@@ -5201,7 +5318,7 @@
       "ref": "psycopg2-binary==2.9.13"
     },
     {
-      "ref": "pycparser==3.0"
+      "ref": "pycparser==3.12"
     },
     {
       "dependsOn": [
@@ -5216,7 +5333,7 @@
       "ref": "python-dateutil==2.9.0.post0"
     },
     {
-      "ref": "python-ipware==4.1.1"
+      "ref": "python-ipware==5.0.1"
     },
     {
       "dependsOn": [
@@ -5231,55 +5348,55 @@
       "ref": "python3-openid==3.2.0"
     },
     {
-      "ref": "pyuwsgi==2.0.30.post1"
+      "ref": "pyuwsgi==2.0.31"
     },
     {
       "dependsOn": [
         "PyJWT==2.15.1",
         "cryptography==50.0.2",
-        "opentelemetry-api==1.43.0",
-        "opentelemetry-exporter-otlp-proto-http==1.43.0",
-        "opentelemetry-sdk==1.43.0",
+        "opentelemetry-api==1.45.3",
+        "opentelemetry-exporter-otlp-proto-http==1.45.3",
+        "opentelemetry-sdk==1.45.3",
         "requests==2.34.2"
       ],
-      "ref": "redis==8.1.0"
+      "ref": "redis==8.2.0"
     },
     {
       "dependsOn": [
         "attrs==26.1.0",
-        "rpds-py==2026.6.3",
+        "rpds-py==2026.9.1",
         "typing_extensions==4.16.0"
       ],
       "ref": "referencing==0.37.0"
     },
     {
-      "ref": "regex==2026.9.29"
+      "ref": "regex==2026.12.2"
     },
     {
       "dependsOn": [
-        "oauthlib==4.0.0",
+        "oauthlib==4.0.1",
         "requests==2.34.2"
       ],
       "ref": "requests-oauthlib==2.0.0"
     },
     {
       "dependsOn": [
-        "certifi==2026.7.22",
-        "charset-normalizer==3.5.2",
-        "idna==3.20",
+        "certifi==2026.11.20",
+        "charset-normalizer==3.5.3",
+        "idna==3.21",
         "urllib3==2.8.0"
       ],
       "ref": "requests==2.34.2"
     },
     {
       "dependsOn": [
-        "alembic-runner==0.2.0",
-        "nautobot==3.2.6"
+        "alembic-runner==0.3.0",
+        "nautobot==3.2.11"
       ],
       "ref": "root-component"
     },
     {
-      "ref": "rpds-py==2026.6.3"
+      "ref": "rpds-py==2026.9.1"
     },
     {
       "ref": "six==1.17.0"
@@ -5289,26 +5406,26 @@
     },
     {
       "dependsOn": [
-        "Django==5.2.17",
-        "asgiref==3.12.1",
-        "social-auth-core==5.2.0"
+        "Django==5.2.20",
+        "asgiref==3.13.0",
+        "social-auth-core==7.3.0"
       ],
-      "ref": "social-auth-app-django==6.0.1"
+      "ref": "social-auth-app-django==8.2.0"
     },
     {
       "dependsOn": [
         "PyJWT==2.15.1",
         "cryptography==50.0.2",
         "defusedxml==0.7.1",
-        "oauthlib==4.0.0",
+        "oauthlib==4.0.1",
         "python3-openid==3.2.0",
         "requests-oauthlib==2.0.0",
         "requests==2.34.2"
       ],
-      "ref": "social-auth-core==5.2.0"
+      "ref": "social-auth-core==7.3.0"
     },
     {
-      "ref": "sqlparse==0.6.0"
+      "ref": "sqlparse==0.6.1"
     },
     {
       "dependsOn": [
@@ -5326,13 +5443,13 @@
       "ref": "typing_extensions==4.16.0"
     },
     {
-      "ref": "tzdata==2026.5"
+      "ref": "tzdata==2026.6"
     },
     {
       "dependsOn": [
-        "tzdata==2026.5"
+        "tzdata==2026.6"
       ],
-      "ref": "tzlocal==5.4.4"
+      "ref": "tzlocal==5.4.5"
     },
     {
       "ref": "uritemplate==4.2.0"
@@ -5344,18 +5461,18 @@
       "ref": "vine==5.1.0"
     },
     {
-      "ref": "wcwidth==0.9.1"
+      "ref": "wcwidth==0.9.6"
     },
     {
       "ref": "websocket-client==1.9.2"
     },
     {
-      "ref": "wrapt==2.5.0"
+      "ref": "wrapt==2.5.2"
     },
     {
       "dependsOn": [
-        "idna==3.20",
-        "multidict==6.9.1",
+        "idna==3.21",
+        "multidict==7.2.1",
         "propcache==0.5.4"
       ],
       "ref": "yarl==1.25.1"
@@ -5387,9 +5504,9 @@
       ],
       "name": "nautobot-alembic",
       "type": "application",
-      "version": "0.2.0"
+      "version": "0.3.0"
     },
-    "timestamp": "2026-10-04T15:05:38.669763+00:00",
+    "timestamp": "2026-12-05T15:35:23.315348+00:00",
     "tools": {
       "components": [
         {
@@ -5488,12 +5605,12 @@
           ],
           "name": "cyclonedx-python-lib",
           "type": "library",
-          "version": "11.12.0"
+          "version": "11.14.0"
         }
       ]
     }
   },
-  "serialNumber": "urn:uuid:651b05c1-cc16-48ed-b2e7-1039001e1f6b",
+  "serialNumber": "urn:uuid:36cd1a21-68cb-4517-bd3a-29096bbf63e4",
   "version": 1,
   "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
   "bomFormat": "CycloneDX",
