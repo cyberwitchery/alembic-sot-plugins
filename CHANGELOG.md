@@ -1,6 +1,6 @@
 # changelog
 
-## Unreleased
+## [0.4.0] - 2026-12-05
 
 - netbox refuses a plugin backend whose credential has a token when it is saved; it used to fail every run of the backend. netbox's run api adds `input_entry`, and its plan endpoint refuses with nautobot's texts (`You may not start runs.`, `Unknown run kind.`). nautobot's flow search matches the description and its run list shows the kind as a badge, as netbox's do (#9)
 - runs that are over can drop the input their plan was made from (a copy of up to 20 MB each) after a retention period: set `input_retention_days`, and the sweeper (netbox's hourly system job, the nautobot job you schedule) drops it once a run's last change is older than that. the run keeps the input's SHA-256 and file name, and its page and api (`input_dropped`) say it was dropped. a failed apply keeps its input while it can resume. unset, the default, every input is kept as before. a run's change records leave the input out, so the host's change log no longer keeps a copy of its own; records written before keep theirs until the host deletes them: netbox's daily housekeeping after `CHANGELOG_RETENTION` days, nautobot's *Logs Cleanup* job when an admin runs or schedules it (#10)
