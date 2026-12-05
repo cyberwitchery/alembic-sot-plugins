@@ -17,7 +17,7 @@ def sibling(suffix, default):
 
 
 if sys.argv[1:] == ["--version"]:
-    print(sibling(".version", "alembic 0.13.0"))
+    print(sibling(".version", "alembic 0.14.0"))
     sys.exit(0)
 
 here.with_suffix(".record").write_text(

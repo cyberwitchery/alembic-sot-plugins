@@ -133,8 +133,8 @@ class FakeBinaryTests(unittest.TestCase):
         self.assertIsNone(outcome.report)
 
     def test_version_range(self):
-        self.assertEqual(self.runner.check_version(), "0.13.0")
-        for text in ("alembic 0.12.0", "alembic 0.14.0", "something else"):
+        self.assertEqual(self.runner.check_version(), "0.14.0")
+        for text in ("alembic 0.13.0", "alembic 0.15.0", "something else"):
             self.fake.with_suffix(".version").write_text(text)
             with self.assertRaises(RunnerError, msg=text):
                 self.runner.check_version()

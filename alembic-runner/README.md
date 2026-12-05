@@ -10,7 +10,7 @@ reach alembic, and credentials go through environment variables, never a file.
 it is installed as a dependency of
 [netbox-alembic](https://pypi.org/project/netbox-alembic/) and
 [nautobot-alembic](https://pypi.org/project/nautobot-alembic/). it needs python
-3.10+ and an `alembic` binary in `SUPPORTED` (`>= 0.13, < 0.14`). everything
+3.10+ and an `alembic` binary in `SUPPORTED` (`>= 0.14, < 0.15`). everything
 but the django layer, `alembic_runner.django`, is stdlib-only; the `django`
 extra installs what that layer needs.
 
