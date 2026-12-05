@@ -7,7 +7,9 @@ from unittest import mock
 
 from alembic_runner import Plan, RunStatus
 from core.models import DataSource, ObjectChange
+from django.contrib import messages
 from django.contrib.contenttypes.models import ContentType
+from django.contrib.messages import get_messages
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -128,6 +130,15 @@ class PageTests(ViewTestCase):
         url = reverse("plugins:netbox_alembic:run_plan_json", args=[run.pk])
         self.assertEqual(self.client_for(self.viewer).get(url).content.decode(), PLAN)
 
+    def test_plan_download_is_a_json_attachment(self):
+        run = self.waiting_run()
+        url = reverse("plugins:netbox_alembic:run_plan_json", args=[run.pk])
+        response = self.client_for(self.viewer).get(url)
+        self.assertEqual(response["Content-Type"], "application/json")
+        self.assertEqual(
+            response["Content-Disposition"], f'attachment; filename="run-{run.pk}-plan.json"'
+        )
+
 
 class UiActionTests(ViewTestCase):
     def plan_url(self):
@@ -155,6 +166,53 @@ class UiActionTests(ViewTestCase):
         run.refresh_from_db()
         self.assertEqual(run.status, "approved")
         self.assertEqual(self.enqueued, ["ApplyRunJob"])
+
+    def flashed(self, response):
+        return [(m.level, str(m)) for m in get_messages(response.wsgi_request)]
+
+    def test_a_refused_start_says_why_on_the_flow(self):
+        response = self.client_for(self.viewer).post(self.plan_url(), {"kind": "plan"})
+        self.assertRedirects(response, self.flow.get_absolute_url(), fetch_redirect_response=False)
+        self.assertEqual(self.flashed(response), [(messages.ERROR, "You may not start runs.")])
+
+    def test_an_unknown_kind_is_refused_on_the_flow(self):
+        response = self.client_for(self.requester).post(self.plan_url(), {"kind": "apply"})
+        self.assertRedirects(response, self.flow.get_absolute_url(), fetch_redirect_response=False)
+        self.assertEqual(self.flashed(response), [(messages.ERROR, "Unknown run kind.")])
+        self.assertFalse(Run.objects.exists())
+
+    def test_a_plan_goes_to_its_run(self):
+        response = self.client_for(self.requester).post(self.plan_url())
+        run = Run.objects.get()
+        self.assertEqual(run.kind, "plan")
+        self.assertRedirects(response, run.get_absolute_url(), fetch_redirect_response=False)
+        self.assertEqual(self.flashed(response), [(messages.SUCCESS, "Plan queued")])
+
+    def test_a_run_in_progress_is_refused_on_the_flow(self):
+        self.waiting_run()
+        response = self.client_for(self.requester).post(self.plan_url(), {"kind": "drift"})
+        self.assertRedirects(response, self.flow.get_absolute_url(), fetch_redirect_response=False)
+        self.assertEqual(
+            self.flashed(response),
+            [(messages.ERROR, "This flow already has a run in progress.")],
+        )
+
+    def test_a_refused_approval_says_why_on_the_run(self):
+        run = self.waiting_run()
+        url = reverse("plugins:netbox_alembic:run_approve", args=[run.pk])
+        response = self.client_for(self.requester).post(url)
+        self.assertRedirects(response, run.get_absolute_url(), fetch_redirect_response=False)
+        self.assertEqual(
+            self.flashed(response),
+            [(messages.ERROR, "Someone other than the requester approves this run.")],
+        )
+
+    def test_an_approval_goes_to_the_run(self):
+        run = self.waiting_run()
+        url = reverse("plugins:netbox_alembic:run_approve", args=[run.pk])
+        response = self.client_for(self.approver).post(url)
+        self.assertRedirects(response, run.get_absolute_url(), fetch_redirect_response=False)
+        self.assertEqual(self.flashed(response), [(messages.SUCCESS, "Approved; apply queued")])
 
 
 class ApiTests(ViewTestCase):

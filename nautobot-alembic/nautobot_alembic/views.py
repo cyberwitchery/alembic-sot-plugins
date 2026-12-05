@@ -1,15 +1,13 @@
 from alembic_runner.django.pages import run_context
-from django.contrib import messages
-from django.core.exceptions import PermissionDenied, ValidationError
-from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect
+from alembic_runner.django.ui import perform, plan_download, start_run
+from django.shortcuts import get_object_or_404
 from django.utils.html import format_html
 from nautobot.apps import ui, views
 from rest_framework.decorators import action
 
 from . import actions, filters, forms, tables
 from .api import serializers
-from .models import Backend, Flow, Run, RunKindChoices, RunStatusChoices
+from .models import Backend, Flow, Run, RunStatusChoices
 from .settings import kind_choices
 
 
@@ -23,20 +21,6 @@ def status_badge(value):
     label = RunStatusChoices.as_dict().get(value, value)
     css = RunStatusChoices.CSS_CLASSES.get(value, "secondary")
     return format_html('<span class="badge bg-{}">{}</span>', css, label)
-
-
-def _perform(request, obj, fn, *args, success):
-    """run an action for the ui: a message either way, then back to the object."""
-    try:
-        result = fn(*args)
-    except PermissionDenied as e:
-        messages.error(request, str(e))
-        return redirect(obj.get_absolute_url())
-    except ValidationError as e:
-        messages.error(request, " ".join(e.messages))
-        return redirect(obj.get_absolute_url())
-    messages.success(request, success)
-    return redirect(result.get_absolute_url())
 
 
 class BackendUIViewSet(
@@ -130,15 +114,15 @@ class FlowUIViewSet(
     @action(detail=True, methods=["post"], url_path="plan", custom_view_base_action="view")
     def plan(self, request, pk):
         flow = get_object_or_404(self.queryset.restrict(request.user, "view"), pk=pk)
-        if not request.user.has_perm("nautobot_alembic.add_run"):
-            messages.error(request, "You may not start runs.")
-            return redirect(flow.get_absolute_url())
-        kind = request.POST.get("kind", RunKindChoices.PLAN)
-        if kind not in (RunKindChoices.PLAN, RunKindChoices.DRIFT):
-            messages.error(request, "Unknown run kind.")
-            return redirect(flow.get_absolute_url())
-        return _perform(
-            request, flow, actions.request_run, flow, request.user, kind, success="Plan queued."
+        return perform(
+            request,
+            flow,
+            start_run,
+            actions,
+            flow,
+            request.user,
+            request.POST,
+            success="Plan queued.",
         )
 
 
@@ -218,19 +202,19 @@ class RunUIViewSet(
     @action(detail=True, methods=["post"], url_path="approve", custom_view_base_action="view")
     def approve(self, request, pk):
         run = self._run(request, pk)
-        return _perform(
+        return perform(
             request, run, actions.approve, run, request.user, success="Approved; apply queued."
         )
 
     @action(detail=True, methods=["post"], url_path="reject", custom_view_base_action="view")
     def reject(self, request, pk):
         run = self._run(request, pk)
-        return _perform(request, run, actions.reject, run, request.user, success="Rejected.")
+        return perform(request, run, actions.reject, run, request.user, success="Rejected.")
 
     @action(detail=True, methods=["post"], url_path="resume", custom_view_base_action="view")
     def resume(self, request, pk):
         run = self._run(request, pk)
-        return _perform(request, run, actions.resume, run, request.user, success="Resume queued.")
+        return perform(request, run, actions.resume, run, request.user, success="Resume queued.")
 
     @action(
         detail=True,
@@ -240,7 +224,4 @@ class RunUIViewSet(
         custom_view_base_action="view",
     )
     def plan_json(self, request, pk):
-        run = self._run(request, pk)
-        response = HttpResponse(run.plan, content_type="application/json")
-        response["Content-Disposition"] = f'attachment; filename="run-{run.pk}-plan.json"'
-        return response
+        return plan_download(self._run(request, pk))

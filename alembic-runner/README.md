@@ -47,3 +47,6 @@ the package root re-exports `runner`, `backend`, `plan`, `status` and
 - `django.pages`: `run_context`, what a run's page shows beside its fields:
   whether it is busy, its output, ops and drift rows, and what the viewer may
   do with it.
+- `django.ui`: the page views' glue. `perform` runs a button's action and says
+  how it went, `start_run` checks a page's request for a run before starting it,
+  and `plan_download` serves a run's plan as `plan.json`.

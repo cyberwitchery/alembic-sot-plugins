@@ -1,7 +1,5 @@
 from alembic_runner.django.pages import run_context
-from django.contrib import messages
-from django.core.exceptions import PermissionDenied, ValidationError
-from django.http import HttpResponse
+from alembic_runner.django.ui import perform, plan_download, start_run
 from django.shortcuts import get_object_or_404, redirect
 from django.utils.translation import gettext_lazy as _
 from netbox.object_actions import BulkExport
@@ -11,7 +9,7 @@ from netbox.views.generic.base import BaseObjectView
 from utilities.views import GetReturnURLMixin, register_model_view
 
 from . import actions, filtersets, forms, tables
-from .models import Backend, Flow, Run, RunKindChoices
+from .models import Backend, Flow, Run
 
 #
 # panels
@@ -172,16 +170,7 @@ class ActionView(GetReturnURLMixin, BaseObjectView):
 
     def post(self, request, pk):
         obj = get_object_or_404(self.queryset, pk=pk)
-        try:
-            result = self.perform(obj, request.user)
-        except PermissionDenied as e:
-            messages.error(request, str(e))
-            return redirect(obj.get_absolute_url())
-        except ValidationError as e:
-            messages.error(request, " ".join(e.messages))
-            return redirect(obj.get_absolute_url())
-        messages.success(request, self.message)
-        return redirect(result.get_absolute_url())
+        return perform(request, obj, self.perform, obj, request.user, success=self.message)
 
 
 @register_model_view(Flow, "plan")
@@ -195,12 +184,7 @@ class FlowPlanView(ActionView):
         return "netbox_alembic.view_flow"
 
     def perform(self, flow, user):
-        if not user.has_perm("netbox_alembic.add_run"):
-            raise PermissionDenied(_("You may not start runs."))
-        kind = self.request.POST.get("kind", RunKindChoices.PLAN)
-        if kind not in (RunKindChoices.PLAN, RunKindChoices.DRIFT):
-            raise ValidationError(_("Unknown run kind."))
-        return actions.request_run(flow, user, kind)
+        return start_run(actions, flow, user, self.request.POST)
 
 
 #
@@ -287,7 +271,4 @@ class RunPlanDownloadView(BaseObjectView):
         return "netbox_alembic.view_run"
 
     def get(self, request, pk):
-        run = get_object_or_404(self.queryset, pk=pk)
-        response = HttpResponse(run.plan, content_type="application/json")
-        response["Content-Disposition"] = f'attachment; filename="run-{run.pk}-plan.json"'
-        return response
+        return plan_download(get_object_or_404(self.queryset, pk=pk))
