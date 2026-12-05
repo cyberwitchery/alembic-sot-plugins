@@ -12,8 +12,12 @@ from alembic_runner import (
     InventoryOutcome,
     Plan,
     PlanOutcome,
+    Runner,
+    StateStore,
     Workspace,
 )
+from alembic_runner import Backend as RunnerBackend
+from alembic_runner import Flow as RunnerFlow
 from alembic_runner.django import hosting
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
@@ -157,6 +161,7 @@ class PlanTests(RunTestCase):
         self.assertEqual(run.status, "awaiting_approval", run.error)
         self.assertEqual(run.summary["create"], 1)
         self.assertEqual(run.input, {"inventory.yaml": INVENTORY})
+        self.assertEqual(run.alembic_version, "0.13.0")
         self.assertIn(("PlanRun", run.pk), self.enqueued)
 
     def test_empty_plan_is_no_changes(self):
@@ -410,6 +415,45 @@ class PluginKindTests(TestCase):
         self.assertEqual(backend.kind, "lab")
 
 
+@override_settings(PLUGINS_CONFIG=SETTINGS)
+class RunnerSettingsTests(TestCase):
+    def test_the_runner_comes_from_the_settings(self):
+        config = {
+            **SETTINGS["nautobot_alembic"],
+            "alembic_path": "/opt/alembic/bin/alembic",
+            "state": {"backend": "postgres", "postgres_url": "postgres://state"},
+            "run_timeout_seconds": 60,
+            "rust_log": "debug",
+            "plugins_dir": "/opt/alembic/plugins",
+        }
+        with override_settings(PLUGINS_CONFIG={"nautobot_alembic": config}):
+            runner = settings.runner()
+        self.assertEqual(
+            runner,
+            Runner(
+                workspace_root=config["work_root"],
+                state=StateStore("postgres", "postgres://state"),
+                alembic_path="/opt/alembic/bin/alembic",
+                timeout=60,
+                rust_log="debug",
+                plugins_dir="/opt/alembic/plugins",
+            ),
+        )
+
+    def test_a_flow_runs_with_its_options(self):
+        target = Backend(name="t", kind="netbox", config={"url": "http://nb"})
+        flow = Flow(pk=7, target=target, allow_delete=True, state_key="k")
+        self.assertEqual(
+            settings.runner_flow(flow),
+            RunnerFlow(
+                id="7",
+                target=RunnerBackend("netbox", {"url": "http://nb"}),
+                allow_delete=True,
+                state_key="k",
+            ),
+        )
+
+
 def record_job(run, status):
     """the job result nautobot keeps for `run`'s last job, in `status`."""
     result = JobResult.objects.create(name="Alembic plan", status=status)
@@ -522,6 +566,14 @@ class ReconcileTests(RunTestCase):
         queued.refresh_from_db()
         self.assertEqual(stuck.status, "failed")
         self.assertEqual(queued.status, "pending")
+
+    def test_the_sweeper_logs_each_run_it_ends(self):
+        stuck = self.request()
+        job = self.job(jobs.ReconcileRuns)
+        job.run()
+        stuck.refresh_from_db()
+        job.logger.warning.assert_called_once_with(f"run {stuck.pk}: {stuck.error}")
+        job.logger.info.assert_not_called()
 
     def test_enqueue_records_the_job_result_on_the_run(self):
         run = self.request()
@@ -642,6 +694,14 @@ class InputRetentionTests(RunTestCase):
         self.assertEqual(recent.input, {"inventory.yaml": INVENTORY})
         self.assertEqual(resumable.input, {"inventory.yaml": INVENTORY})
         self.assertFalse(resumable.input_dropped)
+
+    def test_the_sweeper_logs_how_many_inputs_it_dropped(self):
+        self.finished("applied", 91)
+        self.finished("rejected", 91)
+        job = self.job(jobs.ReconcileRuns)
+        with override_settings(PLUGINS_CONFIG=RETAINED):
+            job.run()
+        job.logger.info.assert_called_once_with("dropped the input of 2 runs past their retention")
 
     def test_the_sweeper_keeps_every_input_when_the_retention_is_unset(self):
         old = self.finished("applied", 9999)
