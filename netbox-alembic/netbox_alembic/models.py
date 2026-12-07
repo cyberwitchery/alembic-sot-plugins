@@ -1,6 +1,8 @@
 from alembic_runner import BUILTIN_KINDS, RunStatus
 from alembic_runner.django import hosting
 from alembic_runner.django.models import (
+    KIND_TONES,
+    STATUS_TONES,
     AbstractBackend,
     AbstractFlow,
     AbstractRun,
@@ -17,34 +19,31 @@ from utilities.choices import ChoiceSet
 
 from .settings import kind_choices, setting
 
+# netbox's colour for each tone the django layer names.
+_COLORS = {
+    "neutral": "gray",
+    "running": "cyan",
+    "success": "green",
+    "changed": "orange",
+    "waiting": "yellow",
+    "failure": "red",
+    "highlight": "blue",
+}
+
 
 class RunKindChoices(ChoiceSet):
     PLAN = "plan"
     DRIFT = "drift"
-    CHOICES = [(PLAN, _("Plan"), "blue"), (DRIFT, _("Drift report"), "gray")]
-
-
-_STATUS_COLORS = {
-    RunStatus.PENDING: "gray",
-    RunStatus.PLANNING: "cyan",
-    RunStatus.NO_CHANGES: "green",
-    RunStatus.DRIFTED: "orange",
-    RunStatus.FAILED: "red",
-    RunStatus.AWAITING_APPROVAL: "yellow",
-    RunStatus.REJECTED: "gray",
-    RunStatus.SUPERSEDED: "gray",
-    RunStatus.EXPIRED: "gray",
-    RunStatus.APPROVED: "blue",
-    RunStatus.APPLYING: "cyan",
-    RunStatus.APPLIED: "green",
-    RunStatus.STALE: "orange",
-    RunStatus.APPLY_FAILED: "red",
-}
+    CHOICES = [
+        (PLAN, _("Plan"), _COLORS[KIND_TONES[PLAN]]),
+        (DRIFT, _("Drift report"), _COLORS[KIND_TONES[DRIFT]]),
+    ]
 
 
 class RunStatusChoices(ChoiceSet):
     CHOICES = [
-        (s.value, s.value.replace("_", " ").capitalize(), _STATUS_COLORS[s]) for s in RunStatus
+        (s.value, s.value.replace("_", " ").capitalize(), _COLORS[STATUS_TONES[s.value]])
+        for s in RunStatus
     ]
 
 

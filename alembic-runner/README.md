@@ -45,7 +45,8 @@ the package root re-exports `runner`, `backend`, `plan`, `status` and
   `AbstractFlow` and `AbstractRun`, which also holds the one active run per
   flow constraint. a host's model inherits one and adds what only that host
   has. `clean_backend` and `clean_flow` are the checks both hosts make of a
-  backend and a flow.
+  backend and a flow. `KIND_TONES` and `STATUS_TONES` name the tone of each
+  run kind and status, which each host maps to its own colours.
 - `django.api`: the rest api both hosts serve for runs. `viewset_mixins` gives
   a host's flow viewset its `plan` action and its run viewset the detail,
   `approve`, `reject`, `resume` and the plan file, from the host's token
@@ -56,3 +57,5 @@ the package root re-exports `runner`, `backend`, `plan`, `status` and
 - `django.ui`: the page views' glue. `perform` runs a button's action and says
   how it went, `start_run` checks a page's request for a run before starting it,
   and `plan_download` serves a run's plan as `plan.json`.
+- `django.testing`: what the host apps' tests share: `FakeRunner`, which stands
+  in for `Runner`, and the inputs it answers with.
