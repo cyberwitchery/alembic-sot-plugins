@@ -1,9 +1,8 @@
-from alembic_runner import ACTIVE, BUILTIN_KINDS, CONFIG_KEYS, RunStatus
+from alembic_runner import BUILTIN_KINDS, RunStatus
 from alembic_runner.django import hosting
-from alembic_runner.django.models import AbstractRun
+from alembic_runner.django.models import AbstractRun, clean_backend, clean_flow
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
-from django.db.models import Q
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from netbox.models import ChangeLoggedModel, NetBoxModel
@@ -86,26 +85,7 @@ class Backend(NetBoxModel):
 
     def clean(self):
         super().clean()
-        if not isinstance(self.config, dict):
-            raise ValidationError({"config": _("Config must be a mapping.")})
-        if self.kind not in dict(kind_choices()):
-            raise ValidationError({"kind": _("No built-in kind or alembic plugin by that name.")})
-        if self.kind not in BUILTIN_KINDS and self.config:
-            raise ValidationError(
-                {"config": _("A plugin backend takes no config: its plugin file is its config.")}
-            )
-        allowed = CONFIG_KEYS.get(self.kind, frozenset())
-        unknown = set(self.config) - allowed
-        if unknown:
-            raise ValidationError(
-                {
-                    "config": _("A {kind} backend cannot set {keys}; it takes {allowed}.").format(
-                        kind=self.kind,
-                        keys=", ".join(sorted(unknown)),
-                        allowed=", ".join(sorted(allowed)),
-                    )
-                }
-            )
+        clean_backend(self, kind_choices())
         if not self.credential:
             return
         credentials = setting("credentials")
@@ -196,17 +176,7 @@ class Flow(NetBoxModel):
 
     def clean(self):
         super().clean()
-        for field in ("root", "inventory", "map_spec"):
-            value = getattr(self, field).strip("/")
-            if ".." in value.split("/"):
-                raise ValidationError({field: _("Must be a relative path inside the data source.")})
-            setattr(self, field, value)
-        if not self.inventory:
-            raise ValidationError({"inventory": _("Name the inventory file.")})
-        if self.allow_delete and self.no_adopt:
-            raise ValidationError(
-                {"no_adopt": _("A flow that may delete has to adopt: alembic refuses both.")}
-            )
+        clean_flow(self, _("Must be a relative path inside the data source."))
 
     def save(self, *args, **kwargs):
         edited = not self._state.adding
@@ -223,19 +193,11 @@ class Flow(NetBoxModel):
 class Run(JobsMixin, ChangeLoggedModel, AbstractRun):
     """one plan of a flow, and at most one apply of it."""
 
-    class Meta:
+    class Meta(AbstractRun.Meta):
         ordering = ("-created",)
         verbose_name = _("run")
         verbose_name_plural = _("runs")
         permissions = [("approve_run", "approve or reject a run")]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["flow"],
-                condition=Q(status__in=sorted(s.value for s in ACTIVE)),
-                name="netbox_alembic_run_one_active_per_flow",
-                violation_error_message=_("This flow already has a run in progress."),
-            ),
-        ]
 
     def __str__(self):
         return f"{self.flow} #{self.pk}"

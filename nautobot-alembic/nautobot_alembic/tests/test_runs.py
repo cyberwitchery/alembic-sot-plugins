@@ -21,7 +21,7 @@ from alembic_runner import Flow as RunnerFlow
 from alembic_runner.django import hosting
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import connection
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -379,6 +379,38 @@ class BackendValidationTests(TestCase):
             with self.subTest(fields=fields), self.assertRaises(ValidationError):
                 self.check(**fields)
 
+    def test_each_check_names_its_field_and_says_why(self):
+        group = SecretsGroup.objects.create(name="g")
+        cases = [
+            ({"kind": "netbox", "config": ["url"]}, "config", "Config must be a mapping."),
+            ({"kind": "nope"}, "kind", "No built-in kind or alembic plugin by that name."),
+            (
+                {"kind": "store", "config": {"setup": {"a": 1}}},
+                "config",
+                "A plugin backend takes no config: its plugin file is its config.",
+            ),
+            (
+                {"kind": "netbox", "config": {"url": "x", "token": "leak"}},
+                "config",
+                "A netbox backend cannot set token; it takes instance, url.",
+            ),
+            (
+                {"kind": "store", "secrets_group": group},
+                "secrets_group",
+                "A plugin backend reads its credentials as its file says.",
+            ),
+            (
+                {"kind": "store", "config": {"setup": {"a": 1}}, "secrets_group": group},
+                "config",
+                "A plugin backend takes no config: its plugin file is its config.",
+            ),
+        ]
+        for fields, field, message in cases:
+            with self.subTest(fields=fields):
+                with self.assertRaises(ValidationError) as caught:
+                    self.check(**fields)
+                self.assertEqual(caught.exception.message_dict, {field: [message]})
+
 
 class FlowValidationTests(TestCase):
     def test_a_flow_that_may_delete_adopts(self):
@@ -399,6 +431,50 @@ class FlowValidationTests(TestCase):
         self.assertIn("no_adopt", caught.exception.message_dict)
         flow.no_adopt = False
         flow.full_clean()
+
+    def test_each_check_names_its_field_and_says_why(self):
+        repository = GitRepository.objects.create(
+            name="r", slug="r", remote_url="file:///tmp/none", branch="main"
+        )
+        target = Backend.objects.create(name="t", kind="nautobot", config={"url": "http://x"})
+        owner = {"git_repository": repository}
+        outside = "Must be a relative path inside the repository."
+        cases = [
+            ({"root": "../x"}, "root", outside),
+            ({"inventory": "a/../inv.yaml"}, "inventory", outside),
+            ({"map_spec": "../map.yaml"}, "map_spec", outside),
+            ({"inventory": "/"}, "inventory", "Name the inventory file."),
+            (
+                {"allow_delete": True, "no_adopt": True},
+                "no_adopt",
+                "A flow that may delete has to adopt: alembic refuses both.",
+            ),
+        ]
+        for fields, field, message in cases:
+            flow = Flow(name="f", target=target, **{"inventory": "inv.yaml", **fields}, **owner)
+            with self.subTest(fields=fields):
+                with self.assertRaises(ValidationError) as caught:
+                    flow.full_clean()
+                self.assertEqual(caught.exception.message_dict, {field: [message]})
+
+    def test_paths_lose_their_outer_slashes(self):
+        repository = GitRepository.objects.create(
+            name="r", slug="r", remote_url="file:///tmp/none", branch="main"
+        )
+        target = Backend.objects.create(name="t", kind="nautobot", config={"url": "http://x"})
+        owner = {"git_repository": repository}
+        flow = Flow(
+            name="f",
+            target=target,
+            root="/inv/",
+            inventory="/inventory.yaml",
+            map_spec="map.yaml/",
+            **owner,
+        )
+        flow.full_clean()
+        self.assertEqual(
+            (flow.root, flow.inventory, flow.map_spec), ("inv", "inventory.yaml", "map.yaml")
+        )
 
 
 @override_settings(PLUGINS_CONFIG=PLUGINS)
@@ -473,6 +549,20 @@ class RunModelTests(TestCase):
                     [(value, str(label)) for value, label in Run._meta.get_field(name).choices],
                     [(value, str(label)) for value, label in choices],
                 )
+
+
+class RunConstraintTests(RunTestCase):
+    def test_a_flow_has_one_active_run(self):
+        self.assertEqual(
+            [c.name for c in Run._meta.constraints], ["nautobot_alembic_run_one_active_per_flow"]
+        )
+        Run.objects.create(flow=self.flow)
+        with self.assertRaises(ValidationError) as caught:
+            Run(flow=self.flow).validate_constraints()
+        self.assertEqual(
+            caught.exception.message_dict,
+            {NON_FIELD_ERRORS: ["This flow already has a run in progress."]},
+        )
 
 
 class ReconcileTests(RunTestCase):

@@ -1,10 +1,10 @@
-from alembic_runner import ACTIVE, BUILTIN_KINDS, CONFIG_KEYS, RunStatus
+from alembic_runner import BUILTIN_KINDS, RunStatus
 from alembic_runner.django import hosting
-from alembic_runner.django.models import AbstractRun
+from alembic_runner.django.models import AbstractRun, clean_backend, clean_flow
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
-from django.db.models import Q
 from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
 from nautobot.apps.choices import ChoiceSet
 from nautobot.apps.constants import CHARFIELD_MAX_LENGTH
 from nautobot.apps.models import (
@@ -48,13 +48,6 @@ class RunStatusChoices(ChoiceSet):
     }
 
 
-def _relative(value, field):
-    value = value.strip("/")
-    if ".." in value.split("/"):
-        raise ValidationError({field: "Must be a relative path inside the repository."})
-    return value
-
-
 @extras_features("custom_links", "custom_validators", "export_templates", "graphql", "webhooks")
 class Backend(PrimaryModel):
     """a system alembic can plan against, or import from."""
@@ -91,28 +84,10 @@ class Backend(PrimaryModel):
 
     def clean(self):
         super().clean()
-        if not isinstance(self.config, dict):
-            raise ValidationError({"config": "Config must be a mapping."})
-        if self.kind not in dict(kind_choices()):
-            raise ValidationError({"kind": "No built-in kind or alembic plugin by that name."})
-        if self.kind not in BUILTIN_KINDS:
-            # a plugin's file is its whole config, its environment included.
-            if self.config:
-                raise ValidationError(
-                    {"config": "A plugin backend takes no config: its plugin file is its config."}
-                )
-            if self.secrets_group_id:
-                raise ValidationError(
-                    {"secrets_group": "A plugin backend reads its credentials as its file says."}
-                )
-        allowed = CONFIG_KEYS.get(self.kind, frozenset())
-        unknown = set(self.config) - allowed
-        if unknown:
+        clean_backend(self, kind_choices())
+        if self.kind not in BUILTIN_KINDS and self.secrets_group_id:
             raise ValidationError(
-                {
-                    "config": f"A {self.kind} backend cannot set {', '.join(sorted(unknown))}; "
-                    f"it takes {', '.join(sorted(allowed))}."
-                }
+                {"secrets_group": _("A plugin backend reads its credentials as its file says.")}
             )
 
 
@@ -167,15 +142,7 @@ class Flow(PrimaryModel):
 
     def clean(self):
         super().clean()
-        self.root = _relative(self.root, "root")
-        self.inventory = _relative(self.inventory, "inventory")
-        self.map_spec = _relative(self.map_spec, "map_spec")
-        if not self.inventory:
-            raise ValidationError({"inventory": "Name the inventory file."})
-        if self.allow_delete and self.no_adopt:
-            raise ValidationError(
-                {"no_adopt": "A flow that may delete has to adopt: alembic refuses both."}
-            )
+        clean_flow(self, _("Must be a relative path inside the repository."))
 
     def save(self, *args, **kwargs):
         edited = not self._state.adding
@@ -201,17 +168,9 @@ class Run(ApprovableModelMixin, ChangeLoggedModel, BaseModel, AbstractRun):
         related_name="+",
     )
 
-    class Meta:
+    class Meta(AbstractRun.Meta):
         ordering = ("-created",)
         permissions = [("approve_run", "Approve or reject a run")]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["flow"],
-                condition=Q(status__in=sorted(s.value for s in ACTIVE)),
-                name="nautobot_alembic_run_one_active_per_flow",
-                violation_error_message="This flow already has a run in progress.",
-            ),
-        ]
 
     def __str__(self):
         return f"{self.flow} #{str(self.pk)[:8]}"

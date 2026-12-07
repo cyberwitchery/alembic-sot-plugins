@@ -1,8 +1,11 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
-from ..status import RunStatus
+from ..backend import BUILTIN_KINDS, CONFIG_KEYS
+from ..status import ACTIVE, RunStatus
 
 # what both hosts show for a run's kind and status. each host's choice sets add
 # its own colours.
@@ -74,9 +77,59 @@ class AbstractRun(models.Model):
 
     class Meta:
         abstract = True
+        constraints = [
+            models.UniqueConstraint(
+                fields=["flow"],
+                condition=Q(status__in=sorted(s.value for s in ACTIVE)),
+                name="%(app_label)s_run_one_active_per_flow",
+                violation_error_message=_("This flow already has a run in progress."),
+            ),
+        ]
 
     @property
     def input_dropped(self):
         """the input snapshot went after the retention period; `input_entry` and
         `input_sha256` still name it."""
         return bool(self.input_sha256) and not self.input
+
+
+def clean_backend(backend, kinds):
+    """the checks both hosts make of a backend's kind and config, in this order.
+    `kinds` is the host's `kind_choices()`. a host checks its credential after."""
+    if not isinstance(backend.config, dict):
+        raise ValidationError({"config": _("Config must be a mapping.")})
+    if backend.kind not in dict(kinds):
+        raise ValidationError({"kind": _("No built-in kind or alembic plugin by that name.")})
+    # a plugin's file is its whole config, its environment included.
+    if backend.kind not in BUILTIN_KINDS and backend.config:
+        raise ValidationError(
+            {"config": _("A plugin backend takes no config: its plugin file is its config.")}
+        )
+    allowed = CONFIG_KEYS.get(backend.kind, frozenset())
+    unknown = set(backend.config) - allowed
+    if unknown:
+        raise ValidationError(
+            {
+                "config": _("A {kind} backend cannot set {keys}; it takes {allowed}.").format(
+                    kind=backend.kind,
+                    keys=", ".join(sorted(unknown)),
+                    allowed=", ".join(sorted(allowed)),
+                )
+            }
+        )
+
+
+def clean_flow(flow, outside):
+    """the checks both hosts make of a flow, in this order. the paths lose their
+    outer slashes; `outside` is the host's error for one that leaves its files."""
+    for field in ("root", "inventory", "map_spec"):
+        value = getattr(flow, field).strip("/")
+        if ".." in value.split("/"):
+            raise ValidationError({field: outside})
+        setattr(flow, field, value)
+    if not flow.inventory:
+        raise ValidationError({"inventory": _("Name the inventory file.")})
+    if flow.allow_delete and flow.no_adopt:
+        raise ValidationError(
+            {"no_adopt": _("A flow that may delete has to adopt: alembic refuses both.")}
+        )
