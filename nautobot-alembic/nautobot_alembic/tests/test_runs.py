@@ -1,24 +1,14 @@
-import json
 import tempfile
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from alembic_runner import (
-    ApplyOutcome,
-    ApplyReport,
-    Completed,
-    InventoryOutcome,
-    Plan,
-    PlanOutcome,
-    Runner,
-    StateStore,
-    Workspace,
-)
 from alembic_runner import Backend as RunnerBackend
 from alembic_runner import Flow as RunnerFlow
+from alembic_runner import Runner, StateStore
 from alembic_runner.django import hosting
+from alembic_runner.django.testing import EMPTY_PLAN, IMPORTED, INVENTORY, FakeRunner
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
@@ -37,52 +27,7 @@ User = get_user_model()
 ENQUEUE = actions.enqueue
 REFUSED = "Its job could not be queued: ConnectionError: redis is down"
 
-INVENTORY = "schema:\n  types: {}\n"
-CREATE = {"op": "create", "uid": "u", "type_name": "t"}
-PLAN = json.dumps({"schema": {"types": {}}, "ops": [CREATE]})
-EMPTY_PLAN = json.dumps({"schema": {"types": {}}, "ops": []})
-IMPORTED = '{"schema": {"types": {}}, "objects": [], "from": "import"}'
 SETTINGS = {"nautobot_alembic": {"work_root": tempfile.mkdtemp()}}
-
-
-def completed(argv=("alembic", "plan"), code=0, stderr=""):
-    return Completed(list(argv), code, "", stderr, 0.1)
-
-
-class FakeRunner:
-    """stands in for alembic_runner.Runner; tests set what each command returns."""
-
-    def __init__(self, plan=PLAN, stale=False, apply_ok=True):
-        self.plan_text, self.stale, self.apply_ok = plan, stale, apply_ok
-        self.calls = []
-        self.root = Path(tempfile.mkdtemp())
-
-    def check_version(self):
-        return "0.14.0"
-
-    def workspace(self, flow):
-        return Workspace(self.root, flow.id)
-
-    def import_(self, flow, run, schema_inventory):
-        self.calls.append("import")
-        path = Workspace(self.root, flow.id).prepare(run) / "imported.json"
-        path.write_text(IMPORTED)
-        return InventoryOutcome(completed(("alembic", "import")), inventory=path)
-
-    def plan(self, flow, run, inventory):
-        self.calls.append("plan")
-        return PlanOutcome(completed(), plan=Plan.from_bytes(self.plan_text.encode()))
-
-    def apply(self, flow, run, plan, expected):
-        self.calls.append("apply")
-        if self.stale:
-            c = completed(("alembic", "apply"), code=65, stderr="Error: the plan is stale")
-            return ApplyOutcome(c, stale=True)
-        if not self.apply_ok:
-            c = completed(("alembic", "apply"), code=1, stderr="Error: boom")
-            return ApplyOutcome(c, error="alembic apply exited 1")
-        report = ApplyReport.from_bytes(b'{"applied": [{"uid": "u"}], "provision": {}}')
-        return ApplyOutcome(completed(("alembic", "apply")), report=report)
 
 
 class FakeWorkflow:
@@ -549,6 +494,36 @@ class RunModelTests(TestCase):
                     [(value, str(label)) for value, label in Run._meta.get_field(name).choices],
                     [(value, str(label)) for value, label in choices],
                 )
+
+    def test_each_kind_and_status_keeps_its_colour(self):
+        def colours(name, colour):
+            return {
+                value: colour(Run(**{name: value}))
+                for value, label in Run._meta.get_field(name).choices
+            }
+
+        self.assertEqual(
+            colours("kind", Run.get_kind_class), {"plan": "primary", "drift": "secondary"}
+        )
+        self.assertEqual(
+            colours("status", Run.get_status_class),
+            {
+                "pending": "secondary",
+                "planning": "info",
+                "no_changes": "success",
+                "drifted": "warning",
+                "failed": "danger",
+                "awaiting_approval": "warning",
+                "rejected": "secondary",
+                "superseded": "secondary",
+                "expired": "secondary",
+                "approved": "primary",
+                "applying": "info",
+                "applied": "success",
+                "stale": "warning",
+                "apply_failed": "danger",
+            },
+        )
 
 
 class RunConstraintTests(RunTestCase):

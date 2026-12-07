@@ -1,6 +1,8 @@
 from alembic_runner import BUILTIN_KINDS, RunStatus
 from alembic_runner.django import hosting
 from alembic_runner.django.models import (
+    KIND_TONES,
+    STATUS_TONES,
     AbstractBackend,
     AbstractFlow,
     AbstractRun,
@@ -24,34 +26,30 @@ from nautobot.extras.choices import ApprovalWorkflowStateChoices
 
 from .settings import kind_choices
 
+# the bootstrap background colour for each tone the django layer names, as
+# nautobot's own status badges use them. bootstrap has one warning colour, so
+# changed and waiting share it.
+_CSS_CLASSES = {
+    "neutral": "secondary",
+    "running": "info",
+    "success": "success",
+    "changed": "warning",
+    "waiting": "warning",
+    "failure": "danger",
+    "highlight": "primary",
+}
+
 
 class RunKindChoices(ChoiceSet):
     PLAN = "plan"
     DRIFT = "drift"
     CHOICES = ((PLAN, "Plan"), (DRIFT, "Drift report"))
-    CSS_CLASSES = {PLAN: "primary", DRIFT: "secondary"}
+    CSS_CLASSES = {PLAN: _CSS_CLASSES[KIND_TONES[PLAN]], DRIFT: _CSS_CLASSES[KIND_TONES[DRIFT]]}
 
 
 class RunStatusChoices(ChoiceSet):
     CHOICES = tuple((s.value, s.value.replace("_", " ").capitalize()) for s in RunStatus)
-
-    # bootstrap background colours, as nautobot's own status badges use them.
-    CSS_CLASSES = {
-        RunStatus.PENDING.value: "secondary",
-        RunStatus.PLANNING.value: "info",
-        RunStatus.NO_CHANGES.value: "success",
-        RunStatus.DRIFTED.value: "warning",
-        RunStatus.FAILED.value: "danger",
-        RunStatus.AWAITING_APPROVAL.value: "warning",
-        RunStatus.REJECTED.value: "secondary",
-        RunStatus.SUPERSEDED.value: "secondary",
-        RunStatus.EXPIRED.value: "secondary",
-        RunStatus.APPROVED.value: "primary",
-        RunStatus.APPLYING.value: "info",
-        RunStatus.APPLIED.value: "success",
-        RunStatus.STALE.value: "warning",
-        RunStatus.APPLY_FAILED.value: "danger",
-    }
+    CSS_CLASSES = {s.value: _CSS_CLASSES[STATUS_TONES[s.value]] for s in RunStatus}
 
 
 @extras_features("custom_links", "custom_validators", "export_templates", "graphql", "webhooks")

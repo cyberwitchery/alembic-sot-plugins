@@ -7,10 +7,27 @@ from django.utils.translation import gettext_lazy as _
 from ..backend import BUILTIN_KINDS, CONFIG_KEYS
 from ..status import ACTIVE, RunStatus
 
-# what both hosts show for a run's kind and status. each host's choice sets add
-# its own colours.
+# what both hosts show for a run's kind and status, and the tone of each. each
+# host's choice sets map the tones to its own colours.
 KIND_CHOICES = (("plan", _("Plan")), ("drift", _("Drift report")))
 STATUS_CHOICES = tuple((s.value, s.value.replace("_", " ").capitalize()) for s in RunStatus)
+KIND_TONES = {"plan": "highlight", "drift": "neutral"}
+STATUS_TONES = {
+    RunStatus.PENDING.value: "neutral",
+    RunStatus.PLANNING.value: "running",
+    RunStatus.NO_CHANGES.value: "success",
+    RunStatus.DRIFTED.value: "changed",
+    RunStatus.FAILED.value: "failure",
+    RunStatus.AWAITING_APPROVAL.value: "waiting",
+    RunStatus.REJECTED.value: "neutral",
+    RunStatus.SUPERSEDED.value: "neutral",
+    RunStatus.EXPIRED.value: "neutral",
+    RunStatus.APPROVED.value: "highlight",
+    RunStatus.APPLYING.value: "running",
+    RunStatus.APPLIED.value: "success",
+    RunStatus.STALE.value: "changed",
+    RunStatus.APPLY_FAILED.value: "failure",
+}
 
 
 class AbstractBackend(models.Model):
