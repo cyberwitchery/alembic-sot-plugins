@@ -1,6 +1,12 @@
 from alembic_runner import BUILTIN_KINDS, RunStatus
 from alembic_runner.django import hosting
-from alembic_runner.django.models import AbstractRun, clean_backend, clean_flow
+from alembic_runner.django.models import (
+    AbstractBackend,
+    AbstractFlow,
+    AbstractRun,
+    clean_backend,
+    clean_flow,
+)
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.urls import reverse
@@ -42,7 +48,7 @@ class RunStatusChoices(ChoiceSet):
     ]
 
 
-class Backend(NetBoxModel):
+class Backend(NetBoxModel, AbstractBackend):
     """a system alembic can plan against."""
 
     name = models.CharField(verbose_name=_("name"), max_length=100, unique=True)
@@ -50,12 +56,6 @@ class Backend(NetBoxModel):
         verbose_name=_("kind"),
         max_length=100,
         help_text=_("A built-in kind, or the name of an alembic plugin."),
-    )
-    config = models.JSONField(
-        verbose_name=_("config"),
-        default=dict,
-        blank=True,
-        help_text=_("The non-secret part of an alembic backend config, without the backend key."),
     )
     credential = models.CharField(
         verbose_name=_("credential"),
@@ -101,7 +101,7 @@ class Backend(NetBoxModel):
             )
 
 
-class Flow(NetBoxModel):
+class Flow(NetBoxModel, AbstractFlow):
     """a reusable run definition: an inventory in a data source, planned against a target."""
 
     name = models.CharField(verbose_name=_("name"), max_length=100, unique=True)
@@ -118,47 +118,6 @@ class Flow(NetBoxModel):
         help_text=_(
             "Directory inside the data source whose files a run snapshots. Empty means all."
         ),
-    )
-    inventory = models.CharField(
-        verbose_name=_("inventory"),
-        max_length=500,
-        help_text=_("Path of the inventory file, relative to the root."),
-    )
-    source = models.ForeignKey(
-        to=Backend,
-        on_delete=models.PROTECT,
-        related_name="source_flows",
-        null=True,
-        blank=True,
-        verbose_name=_("source"),
-        help_text=_(
-            "Import the inventory from this backend. The inventory file then only selects "
-            "the types to import."
-        ),
-    )
-    map_spec = models.CharField(
-        verbose_name=_("map spec"),
-        max_length=500,
-        blank=True,
-        help_text=_("Map spec that reshapes the inventory for the target, relative to the root."),
-    )
-    target = models.ForeignKey(
-        to=Backend,
-        on_delete=models.PROTECT,
-        related_name="flows",
-        verbose_name=_("target"),
-    )
-    allow_delete = models.BooleanField(verbose_name=_("allow delete"), default=False)
-    no_adopt = models.BooleanField(
-        verbose_name=_("no adopt"),
-        default=False,
-        help_text=_("Do not bind existing backend objects to declared ones by key."),
-    )
-    state_key = models.CharField(
-        verbose_name=_("state key"),
-        max_length=100,
-        blank=True,
-        help_text=_("Workspace for PostgreSQL state. Defaults to flow- followed by the flow's ID."),
     )
     description = models.CharField(verbose_name=_("description"), max_length=200, blank=True)
     comments = models.TextField(verbose_name=_("comments"), blank=True)

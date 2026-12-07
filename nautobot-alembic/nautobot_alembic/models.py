@@ -1,6 +1,12 @@
 from alembic_runner import BUILTIN_KINDS, RunStatus
 from alembic_runner.django import hosting
-from alembic_runner.django.models import AbstractRun, clean_backend, clean_flow
+from alembic_runner.django.models import (
+    AbstractBackend,
+    AbstractFlow,
+    AbstractRun,
+    clean_backend,
+    clean_flow,
+)
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.urls import reverse
@@ -49,18 +55,13 @@ class RunStatusChoices(ChoiceSet):
 
 
 @extras_features("custom_links", "custom_validators", "export_templates", "graphql", "webhooks")
-class Backend(PrimaryModel):
+class Backend(PrimaryModel, AbstractBackend):
     """a system alembic can plan against, or import from."""
 
     name = models.CharField(max_length=CHARFIELD_MAX_LENGTH, unique=True)
     kind = models.CharField(
         max_length=CHARFIELD_MAX_LENGTH,
         help_text="A built-in kind, or the name of an alembic plugin.",
-    )
-    config = models.JSONField(
-        default=dict,
-        blank=True,
-        help_text="The non-secret part of an alembic backend config, without the backend key.",
     )
     secrets_group = models.ForeignKey(
         to="extras.SecretsGroup",
@@ -92,7 +93,7 @@ class Backend(PrimaryModel):
 
 
 @extras_features("custom_links", "custom_validators", "export_templates", "graphql", "webhooks")
-class Flow(PrimaryModel):
+class Flow(PrimaryModel, AbstractFlow):
     """a reusable run definition: an inventory in a git repository, planned
     against a target, optionally imported from a source and mapped on the way."""
 
@@ -104,33 +105,6 @@ class Flow(PrimaryModel):
         max_length=500,
         blank=True,
         help_text="Directory inside the repository whose files a run snapshots. Empty means all.",
-    )
-    inventory = models.CharField(
-        max_length=500, help_text="Path of the inventory file, relative to the root."
-    )
-    source = models.ForeignKey(
-        to=Backend,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="source_flows",
-        help_text="Import the inventory from this backend. The inventory file then only "
-        "selects the types to import.",
-    )
-    map_spec = models.CharField(
-        max_length=500,
-        blank=True,
-        help_text="Map spec that reshapes the inventory for the target, relative to the root.",
-    )
-    target = models.ForeignKey(to=Backend, on_delete=models.PROTECT, related_name="flows")
-    allow_delete = models.BooleanField(default=False)
-    no_adopt = models.BooleanField(
-        default=False, help_text="Do not bind existing backend objects to declared ones by key."
-    )
-    state_key = models.CharField(
-        max_length=100,
-        blank=True,
-        help_text="Workspace for PostgreSQL state. Defaults to flow- followed by the flow's ID.",
     )
     description = models.CharField(max_length=CHARFIELD_MAX_LENGTH, blank=True)
 

@@ -13,6 +13,70 @@ KIND_CHOICES = (("plan", _("Plan")), ("drift", _("Drift report")))
 STATUS_CHOICES = tuple((s.value, s.value.replace("_", " ").capitalize()) for s in RunStatus)
 
 
+class AbstractBackend(models.Model):
+    """the backend fields both hosts' backend models share."""
+
+    config = models.JSONField(
+        verbose_name=_("config"),
+        default=dict,
+        blank=True,
+        help_text=_("The non-secret part of an alembic backend config, without the backend key."),
+    )
+
+    class Meta:
+        abstract = True
+
+
+class AbstractFlow(models.Model):
+    """the flow fields both hosts' flow models share. `source` and `target` name
+    the `Backend` model of the concrete model's app."""
+
+    inventory = models.CharField(
+        verbose_name=_("inventory"),
+        max_length=500,
+        help_text=_("Path of the inventory file, relative to the root."),
+    )
+    source = models.ForeignKey(
+        to="Backend",
+        on_delete=models.PROTECT,
+        related_name="source_flows",
+        null=True,
+        blank=True,
+        verbose_name=_("source"),
+        help_text=_(
+            "Import the inventory from this backend. The inventory file then only selects "
+            "the types to import."
+        ),
+    )
+    map_spec = models.CharField(
+        verbose_name=_("map spec"),
+        max_length=500,
+        blank=True,
+        help_text=_("Map spec that reshapes the inventory for the target, relative to the root."),
+    )
+    target = models.ForeignKey(
+        to="Backend",
+        on_delete=models.PROTECT,
+        related_name="flows",
+        verbose_name=_("target"),
+    )
+    allow_delete = models.BooleanField(verbose_name=_("allow delete"), default=False)
+    no_adopt = models.BooleanField(
+        verbose_name=_("no adopt"),
+        default=False,
+        help_text=_("Do not bind existing backend objects to declared ones by key."),
+    )
+    state_key = models.CharField(
+        verbose_name=_("state key"),
+        max_length=100,
+        blank=True,
+        help_text=_("Workspace for PostgreSQL state. Defaults to flow- followed by the flow's ID."),
+    )
+
+    class Meta:
+        abstract = True
+
+
 class AbstractRun(models.Model):
     """one plan of a flow, and at most one apply of it: the fields both hosts'
     run models share. `flow` names the `Flow` model of the concrete model's app,

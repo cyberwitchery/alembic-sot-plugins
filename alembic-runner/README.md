@@ -41,10 +41,11 @@ the package root re-exports `runner`, `backend`, `plan`, `status` and
   and `sweep`.
 - `django.settings`: what a host's settings resolve to. `runner`, `kind_choices`
   and `runner_flow` take the host's `setting` lookup and its `runner_backend`.
-- `django.models`: `AbstractRun`, the run fields and the one active run per
-  flow constraint both hosts' run models share. a host's `Run` inherits it and
-  adds what only that host has. `clean_backend` and `clean_flow` are the checks
-  both hosts make of a backend and a flow.
+- `django.models`: the fields both hosts' models share, as `AbstractBackend`,
+  `AbstractFlow` and `AbstractRun`, which also holds the one active run per
+  flow constraint. a host's model inherits one and adds what only that host
+  has. `clean_backend` and `clean_flow` are the checks both hosts make of a
+  backend and a flow.
 - `django.api`: the rest api both hosts serve for runs. `viewset_mixins` gives
   a host's flow viewset its `plan` action and its run viewset the detail,
   `approve`, `reject`, `resume` and the plan file, from the host's token
