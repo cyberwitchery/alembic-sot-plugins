@@ -29,6 +29,8 @@ objects:
     attrs: { name: FRA1, slug: fra1 }
 """
 
+SCHEMA_CHANGES = {"created_object_types": ["dcim.site"]}
+
 
 class FakeBinaryTests(unittest.TestCase):
     """argv, environment and failure handling, against a stand-in binary."""
@@ -222,6 +224,16 @@ class RealBinaryTests(unittest.TestCase):
         drift = self.runner.drift(self.flow, "3", self.inventory)
         self.assertIsNone(drift.error, drift.completed.stderr)
         self.assertFalse(drift.report.has_drift)
+
+    def test_schema_work_is_previewed_then_provisioned(self):
+        plan, approved = self._plan("1")
+        self.assertEqual(plan.schema_preview, SCHEMA_CHANGES)
+        self.assertFalse(self.store.exists())
+
+        applied = self.runner.apply(self.flow, "1", plan, approved)
+        self.assertIsNone(applied.error, applied.completed.stderr)
+        self.assertEqual(applied.report.doc["provision"], SCHEMA_CHANGES)
+        self.assertEqual(json.loads(self.store.read_text())["types"], ["dcim.site"])
 
     def test_target_change_after_plan_is_stale(self):
         self.runner.apply(self.flow, "1", *self._plan("1"))
