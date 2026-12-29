@@ -27,7 +27,17 @@ nautobot pulls the git repository. with `require_distinct_approver` (the
 default), someone other than the requester decides a run.
 
 - plan never writes to a backend. schema work shows up in the plan and happens
-  at apply.
+  at apply. on alembic 0.15, apply provisions schema only when the approved plan
+  lists schema changes. if it lists none and the backend needs some by then,
+  alembic refuses it before anything is written and the run ends `apply_failed`;
+  plan again to have them approved. alembic 0.14 provisions them unseen.
+- an adapter whose `preview_schema` answers `None` cannot say what it would
+  provision, so alembic 0.15 refuses every apply through it until it implements
+  `preview_schema`. alembic 0.14 lets one through in a flow that allows deletes.
+- the worker's alembic can be swapped between 0.14 and 0.15 while a run waits for
+  its approval: the version that applies decides how schema is provisioned. one
+  case does not survive going back to 0.14, which cannot read a plan that lists
+  `consequences`: the run ends `stale`, with nothing written. plan again.
 - apply writes exactly the plan that was approved: the job checks the stored
   plan against the hash recorded at approval.
 - if the target changed between plan and apply, alembic refuses the plan, the

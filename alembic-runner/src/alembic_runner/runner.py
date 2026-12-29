@@ -15,7 +15,7 @@ from .plan import ApplyReport, DocumentError, DriftReport, Plan, sha256
 from .workspace import Workspace
 
 # pre-1.0, a minor release may break the cli, so the range stops at the next minor.
-SUPPORTED = ((0, 14, 0), (0, 15, 0))
+SUPPORTED = ((0, 14, 0), (0, 16, 0))
 
 # from this version on, `apply` provisions schema only with `--provision`. before it,
 # apply always provisioned, and it does not know the flag.
@@ -45,7 +45,8 @@ DRIFT_EXIT = 2
 
 # what `apply` exits with when the target changed since the plan was made. 65 also
 # means a file that does not parse, but apply only reads a plan alembic wrote and
-# whose hash was checked, and a backend config `plan` already read.
+# whose hash was checked, and a backend config `plan` already read. a plan by 0.15
+# that lists consequences does not parse on 0.14; planning again mends that as well.
 STALE_EXIT = 65
 
 # alembic's exit codes (docs/cli.md, "exit codes"), as a run's error reports them.

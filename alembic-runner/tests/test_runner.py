@@ -168,9 +168,11 @@ class FakeBinaryTests(unittest.TestCase):
             self.assertEqual("--provision" in argv, applied == "0.15.0", f"{planned}, {applied}")
 
     def test_version_range(self):
-        self.assertEqual(self.runner.check_version(), "0.14.0")
-        for text in ("alembic 0.13.0", "alembic 0.15.0", "something else"):
-            self.fake.with_suffix(".version").write_text(text)
+        for version in ("0.14.0", "0.15.0"):
+            self.be_version(f"alembic {version}")
+            self.assertEqual(self.runner.check_version(), version)
+        for text in ("alembic 0.13.0", "alembic 0.16.0", "something else"):
+            self.be_version(text)
             with self.assertRaises(RunnerError, msg=text):
                 self.runner.check_version()
 

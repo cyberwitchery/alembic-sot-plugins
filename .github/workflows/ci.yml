@@ -14,8 +14,9 @@ permissions:
   contents: read
 
 env:
-  # the alembic release the plugins are checked against. bump it deliberately,
-  # together with alembic_runner.SUPPORTED.
+  # the alembic release the plugins are checked against: one of the two minors
+  # alembic_runner.SUPPORTED takes, and the other is not checked here. bump it
+  # deliberately, together with the defaults in dev/.
   ALEMBIC_VERSION: v0.14.0
   ALEMBIC_TARGET: x86_64-unknown-linux-gnu
 
