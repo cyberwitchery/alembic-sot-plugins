@@ -53,8 +53,17 @@ class FakeBinaryTests(unittest.TestCase):
     def behave(self, mode):
         self.fake.with_suffix(".mode").write_text(mode)
 
+    def be_version(self, text):
+        self.fake.with_suffix(".version").write_text(text)
+
     def record(self):
         return json.loads(self.fake.with_suffix(".record").read_text())
+
+    def apply_argv(self, version, **doc):
+        self.be_version(f"alembic {version}")
+        plan = Plan.from_bytes(json.dumps({"ops": [], **doc}).encode())
+        self.runner.apply(self.flow, "9", plan, plan.sha256)
+        return self.record()["argv"]
 
     def test_environment_is_built_not_inherited(self):
         with mock.patch.dict(os.environ, {"SECRET_KEY": "django", "DB_PASSWORD": "pw"}):
@@ -133,6 +142,30 @@ class FakeBinaryTests(unittest.TestCase):
         self.assertTrue(outcome.stale)
         self.assertIsNone(outcome.error)
         self.assertIsNone(outcome.report)
+
+    def test_apply_provisions_the_schema_changes_a_plan_lists(self):
+        for kind in ("created_fields", "updated_object_fields", "deleted_object_types"):
+            argv = self.apply_argv("0.15.0", schema_preview={"created_tags": [], kind: ["x"]})
+            self.assertIn("--provision", argv, kind)
+
+    def test_apply_passes_no_provision_to_014(self):
+        argv = self.apply_argv("0.14.0", schema_preview=SCHEMA_CHANGES)
+        self.assertNotIn("--provision", argv)
+
+    def test_apply_does_not_provision_for_an_empty_preview(self):
+        for preview in ({}, {"created_fields": [], "created_tags": []}):
+            self.assertNotIn("--provision", self.apply_argv("0.15.0", schema_preview=preview))
+
+    def test_apply_does_not_provision_without_a_preview(self):
+        self.assertNotIn("--provision", self.apply_argv("0.15.0"))
+
+    def test_the_binary_that_applies_decides_on_the_provision_flag(self):
+        # a run can wait for its approval while the worker's binary is swapped.
+        for planned, applied in (("0.14.0", "0.15.0"), ("0.15.0", "0.14.0")):
+            self.be_version(f"alembic {planned}")
+            self.runner.version()
+            argv = self.apply_argv(applied, schema_preview=SCHEMA_CHANGES)
+            self.assertEqual("--provision" in argv, applied == "0.15.0", f"{planned}, {applied}")
 
     def test_version_range(self):
         self.assertEqual(self.runner.check_version(), "0.14.0")

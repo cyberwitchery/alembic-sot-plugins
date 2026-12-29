@@ -21,8 +21,10 @@ the package root re-exports `runner`, `backend`, `plan`, `status` and
 
 - `runner`: `Runner` runs one cli command in a flow's directory (`plan`,
   `import_`, `map`, `apply`, `drift`) and returns an outcome with what alembic
-  printed. `check_version` refuses an alembic outside `SUPPORTED`. `Flow` is
-  what a run needs from the host.
+  printed. `check_version` refuses an alembic outside `SUPPORTED`. `apply`
+  passes `--provision` to alembic 0.15 and later when the plan lists schema
+  changes, and never to 0.14, which provisions without it. `Flow` is what a run
+  needs from the host.
 - `backend`: `Backend` and `StateStore`, as the config file and environment
   alembic gets. `BUILTIN_KINDS` names alembic's built-in backends, `CONFIG_KEYS`
   is what a stored backend may set, `token_env` hands a token to a built-in

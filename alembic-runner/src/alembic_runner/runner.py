@@ -17,6 +17,10 @@ from .workspace import Workspace
 # pre-1.0, a minor release may break the cli, so the range stops at the next minor.
 SUPPORTED = ((0, 14, 0), (0, 15, 0))
 
+# from this version on, `apply` provisions schema only with `--provision`. before it,
+# apply always provisioned, and it does not know the flag.
+PROVISION_FLAG = (0, 15, 0)
+
 # what a run inherits from the worker. everything else is built per run, so the
 # host's own secrets (django SECRET_KEY, database passwords) never reach alembic.
 PASSTHROUGH_ENV = (
@@ -230,6 +234,11 @@ class Runner:
         args = ["apply", "-p", str(path), "-o", str(out), *config]
         if flow.allow_delete:
             args.append("--allow-delete")
+        # only for schema changes the approver saw: without the flag, alembic refuses a
+        # plan whose schema needs some. the version is asked here because the binary can
+        # be swapped while a run waits for its approval.
+        if plan.lists_schema_changes and self.version() >= PROVISION_FLAG:
+            args.append("--provision")
         completed = self._run(flow, args)
         if completed.exit_code == STALE_EXIT:
             return ApplyOutcome(completed, stale=True)
