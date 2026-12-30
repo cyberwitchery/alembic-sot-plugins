@@ -178,7 +178,7 @@ class PipelineTests(unittest.TestCase):
         )
         outcome = self.apply("1", planned)
         self.assertEqual(outcome.status, RunStatus.STALE)
-        self.assertIn("plan again", outcome.fields["error"])
+        self.assertEqual(outcome.fields["error"], TARGET_CHANGED)
 
     def test_a_plan_without_a_preview_is_stale_when_the_target_needs_schema(self):
         # nothing changed in the target: the plan could not say what it needs.
