@@ -30,7 +30,11 @@ default), someone other than the requester decides a run.
   at apply. on alembic 0.15, apply provisions schema only when the approved plan
   lists schema changes. if it lists none and the backend needs some by then,
   alembic refuses it before anything is written and the run ends `stale`; plan
-  again to have them approved. alembic 0.14 provisions them unseen.
+  again to have them approved. if it lists any, apply provisions all the schema
+  the backend needs by then, not only what the plan lists: a declared field that
+  somebody changed in the backend after the plan is set back too, though no
+  approver saw that. alembic 0.14 does this for every plan. on both, a schema
+  delete needs a flow that allows deletes.
 - an adapter whose `preview_schema` answers `None` cannot say what it would
   provision, so alembic 0.15 refuses every apply through it until it implements
   `preview_schema`. alembic 0.14 lets one through in a flow that allows deletes.

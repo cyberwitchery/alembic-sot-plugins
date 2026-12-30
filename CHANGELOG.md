@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- runs work with alembic 0.15 as well as 0.14: `alembic-runner` takes `>= 0.14, < 0.16`. on 0.15, an apply provisions schema only when the approved plan lists schema changes; if the plan lists none and the backend needs some by then, alembic refuses it before anything is written, the run ends `stale`, and planning again shows them. on 0.14, apply provisions as before
+- runs work with alembic 0.15 as well as 0.14: `alembic-runner` takes `>= 0.14, < 0.16`. on 0.15, an apply provisions schema only when the approved plan lists schema changes; if the plan lists none and the backend needs some by then, alembic refuses it before anything is written, the run ends `stale`, and planning again shows them. if it lists any, apply provisions all the schema the backend needs by then, listed or not. on 0.14, apply does that for every plan, as before
 - on alembic 0.15, every apply through an adapter whose `preview_schema` answers `None` is refused; on 0.14, one goes through in a flow that allows deletes
 - a stale run's page shows the run's error, which says whether the target changed or needs schema changes the plan does not list
 

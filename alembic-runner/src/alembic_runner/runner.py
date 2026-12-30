@@ -244,9 +244,11 @@ class Runner:
         args = ["apply", "-p", str(path), "-o", str(out), *config]
         if flow.allow_delete:
             args.append("--allow-delete")
-        # only for schema changes the approver saw: without the flag, alembic refuses a
-        # plan whose schema needs some. the version is asked here because the binary can
-        # be swapped while a run waits for its approval.
+        # without the flag, alembic refuses a plan whose target needs schema changes; with
+        # it, apply provisions all of them. so a plan that lists any also lets through what
+        # changed in the target's schema since, which no approver saw, as 0.14 always does.
+        # the version is asked here because the binary can be swapped while a run waits for
+        # its approval.
         if plan.lists_schema_changes and self.version() >= PROVISION_FLAG:
             args.append("--provision")
         completed = self._run(flow, args)
