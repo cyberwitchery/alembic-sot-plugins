@@ -6,10 +6,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from alembic_runner import Backend, Flow, Runner, RunStatus
+from alembic_runner import ApplyOutcome, Backend, Flow, Runner, RunStatus
 from alembic_runner.pipeline import (
     DERIVED_ENTRY,
+    SCHEMA_UNLISTED,
+    TARGET_CHANGED,
     RunFailed,
     apply_run,
     approved_plan,
@@ -17,7 +20,8 @@ from alembic_runner.pipeline import (
     plan_run,
     snapshot,
 )
-from alembic_runner.runner import Completed
+from alembic_runner.plan import sha256
+from alembic_runner.runner import PROVISION_FLAG, Completed
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LOG = logging.getLogger("test")
@@ -79,6 +83,16 @@ class SnapshotTests(unittest.TestCase):
     def test_approved_plan_refuses_other_bytes(self):
         with self.assertRaises(RunFailed):
             approved_plan('{"ops": []}', "0" * 64)
+
+    def test_a_stale_run_says_which_refusal_it_was(self):
+        c = Completed(["alembic", "apply"], 1, "", "Error: refused", 0.1)
+        for unlisted, reason in ((False, TARGET_CHANGED), (True, SCHEMA_UNLISTED)):
+            refused = ApplyOutcome(c, stale=True, unlisted_schema=unlisted)
+            runner = mock.Mock(apply=mock.Mock(return_value=refused))
+            outcome = apply_run(runner, None, "1", None, "", "", LOG)
+            self.assertEqual(outcome.status, RunStatus.STALE)
+            self.assertEqual(outcome.fields["error"], reason)
+            self.assertIn("Error: refused", outcome.fields["output"])
 
 
 ALEMBIC = shutil.which(os.environ.get("ALEMBIC", "alembic"))
@@ -165,6 +179,20 @@ class PipelineTests(unittest.TestCase):
         outcome = self.apply("1", planned)
         self.assertEqual(outcome.status, RunStatus.STALE)
         self.assertIn("plan again", outcome.fields["error"])
+
+    def test_a_plan_without_a_preview_is_stale_when_the_target_needs_schema(self):
+        # nothing changed in the target: the plan could not say what it needs.
+        if self.runner.version() < PROVISION_FLAG:
+            self.skipTest("before 0.15, apply provisions what the plan does not list")
+        planned = self.plan("1")
+        doc = json.loads(planned.fields["plan"])
+        del doc["schema_preview"]
+        text = json.dumps(doc)
+        planned.fields.update(plan=text, plan_sha256=sha256(text.encode()))
+        outcome = self.apply("1", planned)
+        self.assertEqual(outcome.status, RunStatus.STALE)
+        self.assertEqual(outcome.fields["error"], SCHEMA_UNLISTED)
+        self.assertFalse(self.store.exists())
 
     def test_a_source_is_imported_and_kept(self):
         self.apply("1", self.plan("1"))

@@ -29,8 +29,8 @@ default), someone other than the requester decides a run.
 - plan never writes to a backend. schema work shows up in the plan and happens
   at apply. on alembic 0.15, apply provisions schema only when the approved plan
   lists schema changes. if it lists none and the backend needs some by then,
-  alembic refuses it before anything is written and the run ends `apply_failed`;
-  plan again to have them approved. alembic 0.14 provisions them unseen.
+  alembic refuses it before anything is written and the run ends `stale`; plan
+  again to have them approved. alembic 0.14 provisions them unseen.
 - an adapter whose `preview_schema` answers `None` cannot say what it would
   provision, so alembic 0.15 refuses every apply through it until it implements
   `preview_schema`. alembic 0.14 lets one through in a flow that allows deletes.

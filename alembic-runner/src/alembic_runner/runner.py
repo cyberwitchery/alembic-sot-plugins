@@ -49,6 +49,12 @@ DRIFT_EXIT = 2
 # that lists consequences does not parse on 0.14; planning again mends that as well.
 STALE_EXIT = 65
 
+# the first words of alembic 0.15's refusal to apply a plan without `--provision` to a
+# target that needs schema changes. it exits 1, as most failures do, so only the words
+# tell it apart. the run is stale: its plan lists no changes, or the flag would have been
+# passed, and planning again lists them.
+UNPROVISIONED = "Error: plan needs schema provisioning"
+
 # alembic's exit codes (docs/cli.md, "exit codes"), as a run's error reports them.
 EXIT_MEANINGS = {
     64: "usage error",
@@ -130,8 +136,11 @@ class ApplyOutcome:
     completed: Completed
     report: ApplyReport | None = None
     error: str | None = None
-    # alembic refused the plan: the target changed since it was made.
+    # alembic refused the plan and wrote nothing. planning again is the way out: the
+    # target changed since the plan was made, or needs schema changes it does not list.
     stale: bool = False
+    # a stale plan was refused for the schema changes it does not list.
+    unlisted_schema: bool = False
 
 
 @dataclass(frozen=True)
@@ -244,6 +253,8 @@ class Runner:
         if completed.exit_code == STALE_EXIT:
             return ApplyOutcome(completed, stale=True)
         if not completed.ok:
+            if any(line.startswith(UNPROVISIONED) for line in completed.stderr.splitlines()):
+                return ApplyOutcome(completed, stale=True, unlisted_schema=True)
             return ApplyOutcome(completed, error=completed.describe())
         try:
             return ApplyOutcome(completed, report=ApplyReport.from_bytes(out.read_bytes()))

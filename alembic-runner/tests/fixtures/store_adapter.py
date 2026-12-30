@@ -1,5 +1,6 @@
 """an external adapter over a json file, for driving the real cli in tests. the
-file holds objects and the types it was given, so a new store has schema to provision."""
+file holds objects and the types it was given, so a new store has schema to provision.
+a store with `no_preview` set cannot say what it would provision."""
 
 from __future__ import annotations
 
@@ -68,13 +69,16 @@ class StoreAdapter(Adapter):
         return report
 
     def ensure_schema(self, schema: Schema) -> ProvisionReport:
-        report = self.preview_schema(schema)
+        report = self._missing(schema)
         store = self._load()
         store["types"] = [*store.get("types", ()), *report.created_object_types]
         self.path.write_text(json.dumps(store))
         return report
 
-    def preview_schema(self, schema: Schema) -> ProvisionReport:
+    def preview_schema(self, schema: Schema) -> ProvisionReport | None:
+        return None if self._load().get("no_preview") else self._missing(schema)
+
+    def _missing(self, schema: Schema) -> ProvisionReport:
         held = self._load().get("types", ())
         return ProvisionReport(created_object_types=sorted(set(schema.types) - set(held)))
 

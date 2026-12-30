@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from alembic_runner import Plan, RunStatus
+from alembic_runner.pipeline import SCHEMA_UNLISTED, TARGET_CHANGED
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
@@ -114,6 +115,12 @@ class PageTests(ViewTestCase):
         self.assertContains(page, '<option value="lab">lab</option>', html=True)
         self.assertContains(page, '<option value="nautobot">Nautobot</option>', html=True)
         self.assertNotContains(page, 'value="external"')
+
+    def test_a_stale_run_says_why_it_was_refused(self):
+        run = self.waiting_run()
+        for reason in (TARGET_CHANGED, SCHEMA_UNLISTED):
+            Run.objects.filter(pk=run.pk).update(status=RunStatus.STALE.value, error=reason)
+            self.assertContains(self.client_for(self.viewer).get(run.get_absolute_url()), reason)
 
     def test_decision_is_offered_only_to_an_approver(self):
         run = self.waiting_run()

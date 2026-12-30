@@ -22,6 +22,17 @@ SNAPSHOT_LIMIT = 20 << 20
 # what a run keeps when an import or a map produced its inventory.
 DERIVED_ENTRY = "inventory.json"
 
+# why a run is stale, as its page shows it. the second does not say that the target
+# changed: a plan whose schema preview failed lists no schema changes either.
+TARGET_CHANGED = (
+    "The target changed after this plan was made, so applying it would have overwritten "
+    "a change nobody reviewed; plan again."
+)
+SCHEMA_UNLISTED = (
+    "The target needs schema changes that this plan does not list, so nobody approved "
+    "them; plan again."
+)
+
 
 class RunFailed(Exception):
     """a run that cannot go on, with the alembic output that led there."""
@@ -183,15 +194,13 @@ def apply_run(
     logger: logging.Logger,
 ) -> Outcome:
     """apply the approved plan. alembic refuses it, writing nothing, when the
-    target changed since it was made."""
+    target changed since it was made or needs schema changes it does not list."""
     outcome = runner.apply(flow, run, plan, approved_sha256)
     output = output_text(outcome.completed, before=before)
     if outcome.stale:
-        logger.info("stale check: the target changed")
-        return Outcome(
-            RunStatus.STALE,
-            {"output": output, "error": "The target changed since this plan was made; plan again."},
-        )
+        reason = SCHEMA_UNLISTED if outcome.unlisted_schema else TARGET_CHANGED
+        logger.info(reason)
+        return Outcome(RunStatus.STALE, {"output": output, "error": reason})
     if outcome.error:
         raise failed(outcome, output)
     logger.info(f"applied {outcome.report.applied_count} operations")
