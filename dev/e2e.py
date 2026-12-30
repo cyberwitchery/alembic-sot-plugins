@@ -16,6 +16,7 @@ import urllib.error
 import urllib.request
 
 from core.models import DataSource
+from extras.models import CustomField
 from netbox_alembic.models import Backend, Flow, Run
 from users.models import Token, User
 
@@ -23,6 +24,8 @@ API = "http://localhost:8080/api"
 SUFFIX = secrets.token_hex(3)
 INVENTORY_DIR = f"/opt/alembic-work/e2e-{SUFFIX}"
 SLUG_A, SLUG_B = f"e2e-a-{SUFFIX}", f"e2e-b-{SUFFIX}"
+# a custom field, so that the plan has schema work. site b has no value for it.
+FIELD = f"e2e_note_{SUFFIX}"
 failures = []
 
 
@@ -37,11 +40,12 @@ schema:
         name: {{ type: string }}
         slug: {{ type: slug }}
         status: {{ type: string }}
+        {FIELD}: {{ type: string, nullable: true }}
 objects:
   - uid: "{secrets.token_hex(4)}-0000-4000-8000-{SUFFIX}000001"
     type: dcim.site
     key: {{ slug: {SLUG_A} }}
-    attrs: {{ name: A {SUFFIX}, slug: {SLUG_A}, status: active }}
+    attrs: {{ name: A {SUFFIX}, slug: {SLUG_A}, status: active, {FIELD}: noted }}
   - uid: "{secrets.token_hex(4)}-0000-4000-8000-{SUFFIX}000002"
     type: dcim.site
     key: {{ slug: {SLUG_B} }}
@@ -110,6 +114,9 @@ try:
     run = plan(req, flow.pk)
     check("plan awaits approval", run["status"]["value"] == "awaiting_approval", run["error"])
     check("plan creates both sites", run["summary"].get("create") == 2, run["summary"])
+    schema = {k: v for k, v in run["summary"]["schema_preview"].items() if v}
+    listed = schema == {"created_fields": [f"dcim.site.{FIELD}"]}
+    check("plan lists the custom field", listed, schema)
 
     code, _ = call(req, "POST", f"/plugins/alembic/runs/{run['id']}/approve/")
     check("requester cannot approve", code == 403, code)
@@ -120,6 +127,8 @@ try:
     check("approved run applies", run["status"]["value"] == "applied", run["error"])
     _, sites = call(app, "GET", f"/dcim/sites/?slug={SLUG_A}&slug={SLUG_B}")
     check("sites exist", sites["count"] == 2, sites["count"])
+    notes = {s["slug"]: s["custom_fields"].get(FIELD, "no field") for s in sites["results"]}
+    check("the custom field exists", notes == {SLUG_A: "noted", SLUG_B: None}, notes)
 
     run = plan(req, flow.pk)
     check("second plan has no changes", run["status"]["value"] == "no_changes", run["summary"])
@@ -159,6 +168,10 @@ try:
     check("the import is the run's input", entry == "inventory.json", entry)
 finally:
     shutil.rmtree(INVENTORY_DIR, ignore_errors=True)
+    # the sites stay, but the custom field would show on every site of this netbox.
+    for field in CustomField.objects.filter(name=FIELD):
+        code, _ = call(app, "DELETE", f"/extras/custom-fields/{field.pk}/")
+        check("the custom field is deleted", code == 204, code)
 
 print(f"\n{len(failures)} failed" if failures else "\nall checks passed")
 if failures:

@@ -21,6 +21,7 @@ from nautobot.extras.choices import SecretsGroupAccessTypeChoices, SecretsGroupS
 from nautobot.extras.models import (
     ApprovalWorkflowDefinition,
     ApprovalWorkflowStageDefinition,
+    CustomField,
     GitRepository,
     Secret,
     SecretsGroup,
@@ -34,6 +35,8 @@ SUFFIX = secrets.token_hex(3)
 REPO = Path(f"/opt/alembic-work/e2e-repo-{SUFFIX}")
 LOCATION_TYPE = f"e2e-type-{SUFFIX}"
 A, B = f"e2e-a-{SUFFIX}", f"e2e-b-{SUFFIX}"
+# a custom field, so that the plan has schema work. location b has no value for it.
+FIELD = f"e2e_note_{SUFFIX}"
 failures = []
 User = get_user_model()
 
@@ -64,6 +67,7 @@ schema:
         name: {{ type: string }}
         location_type: {{ type: ref, target: dcim.locationtype }}
         status: {{ type: ref, target: extras.status }}
+        {FIELD}: {{ type: string, nullable: true }}
 objects:
   - uid: "{uid}-0000-4000-8000-{SUFFIX}000001"
     type: extras.status
@@ -84,6 +88,7 @@ objects:
       name: {A}
       location_type: "{uid}-0000-4000-8000-{SUFFIX}000003"
       status: "{uid}-0000-4000-8000-{SUFFIX}000001"
+      {FIELD}: noted
   - uid: "{uid}-0000-4000-8000-{SUFFIX}000005"
     type: dcim.location
     key: {{ name: {B} }}
@@ -190,6 +195,9 @@ try:
     run = plan(req, flow)
     check("plan awaits approval", run.status == "awaiting_approval", run.error)
     check("plan creates the type and both locations", run.summary.get("create") == 3, run.summary)
+    schema = {k: v for k, v in run.summary["schema_preview"].items() if v}
+    listed = schema == {"created_fields": [f"dcim.location.{FIELD}"]}
+    check("plan lists the custom field", listed, schema)
     check("no workflow applies", run.associated_approval_workflows.count() == 0)
 
     code, _ = call(req, "POST", f"/plugins/alembic/runs/{run.pk}/approve/")
@@ -198,6 +206,9 @@ try:
     run = wait(run.pk)
     check("approved run applies", run.status == "applied", run.error)
     check("the location exists", location_status(B) == "Planned", location_status(B))
+    _, found = call(admin_token, "GET", f"/dcim/locations/?name={A}&name={B}")
+    notes = {x["name"]: x["custom_fields"].get(FIELD, "no field") for x in found["results"]}
+    check("the custom field exists", notes == {A: "noted", B: None}, notes)
 
     run = plan(req, flow)
     check("second plan has no changes", run.status == "no_changes", run.summary)
@@ -263,6 +274,11 @@ try:
     check("the import is the run's input", run.input_entry == "inventory.json", run.input_entry)
 finally:
     subprocess.run(["rm", "-rf", str(REPO)], check=False)
+    # the locations stay, but the custom field would show on every location here. it goes
+    # through the api, since nautobot deletes the values only for a request's user.
+    for field in CustomField.objects.filter(key=FIELD):
+        code, _ = call(admin_token, "DELETE", f"/extras/custom-fields/{field.pk}/")
+        check("the custom field is deleted", code == 204, code)
 
 print(f"\n{len(failures)} failed" if failures else "\nall checks passed")
 if failures:
