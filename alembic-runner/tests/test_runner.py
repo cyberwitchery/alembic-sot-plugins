@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -178,6 +179,13 @@ class FakeBinaryTests(unittest.TestCase):
         for kind in ("created_fields", "updated_object_fields", "deleted_object_types"):
             argv = self.apply_argv("0.15.0", schema_preview={"created_tags": [], kind: ["x"]})
             self.assertIn("--provision", argv, kind)
+
+    def test_apply_provisions_whether_or_not_the_flow_deletes(self):
+        for allow_delete in (False, True):
+            self.flow = replace(self.flow, allow_delete=allow_delete)
+            argv = self.apply_argv("0.15.0", schema_preview=SCHEMA_CHANGES)
+            self.assertIn("--provision", argv, f"allow_delete={allow_delete}")
+            self.assertEqual("--allow-delete" in argv, allow_delete)
 
     def test_apply_passes_no_provision_to_014(self):
         argv = self.apply_argv("0.14.0", schema_preview=SCHEMA_CHANGES)
