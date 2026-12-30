@@ -1,3 +1,7 @@
 #!/bin/sh
-# netbox's manage.py inside the dev container.
-exec "$(dirname "$0")/compose" exec -T netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py "$@"
+# netbox's manage.py inside the dev container. tests get a redis database without a
+# worker: where netbox finds one it queues jobs, and the live worker would save the
+# tests' job rows, ids included, in the live database.
+if [ "${1:-}" = test ]; then tests=1; else tests=; fi
+exec "$(dirname "$0")/compose" exec -T ${tests:+-e REDIS_DATABASE=2} netbox \
+  /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py "$@"
