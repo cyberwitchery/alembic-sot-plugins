@@ -44,8 +44,10 @@ default), someone other than the requester decides a run.
   `consequences`: the run ends `stale`, with nothing written. plan again.
 - apply writes exactly the plan that was approved: the job checks the stored
   plan against the hash recorded at approval.
-- if the target changed between plan and apply, alembic refuses the plan, the
-  run ends `stale`, and nothing is written. plan again.
+- before it writes, alembic checks the objects the plan creates or updates against
+  the target again. if applying would overwrite a change to one of them, it refuses
+  the plan, the run ends `stale`, and nothing is written. plan again. deletes are
+  not checked, and neither is a target that alembic can only write to.
 - a failed apply can be resumed; alembic checks the target again and its
   journal skips what already landed.
 - a newer plan supersedes the flow's waiting plan and takes away a pending

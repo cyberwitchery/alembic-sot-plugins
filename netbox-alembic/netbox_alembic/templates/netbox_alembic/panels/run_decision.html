@@ -5,7 +5,7 @@
   <div class="card-body">
     {% if can_decide %}
       <p>{% trans "Applying writes this plan to" %} <a href="{{ object.flow.target.get_absolute_url }}">{{ object.flow.target }}</a>.
-        {% trans "Before it writes, the plan is checked against the target again. If the target changed, nothing is written." %}</p>
+        {% trans "Before it writes, the objects this plan creates or updates are checked against the target again. If applying would overwrite a change to one of them, nothing is written." %}</p>
       <form action="{% url 'plugins:netbox_alembic:run_approve' pk=object.pk %}" method="post" class="d-inline">
         {% csrf_token %}
         <button type="submit" class="btn btn-success">{% trans "Approve and apply" %}</button>
