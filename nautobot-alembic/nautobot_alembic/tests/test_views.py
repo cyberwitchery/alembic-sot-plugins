@@ -3,6 +3,7 @@
 import json
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from alembic_runner import Plan, RunStatus
@@ -149,6 +150,16 @@ class PageTests(ViewTestCase):
         Run.objects.filter(pk=run.pk).update(status=RunStatus.NO_CHANGES.value)
         page = self.client_for(self.approver).get(run.get_absolute_url())
         self.assertNotContains(page, said)
+
+    def test_a_run_an_approval_workflow_decides_says_so_too(self):
+        run = self.waiting_run()
+        plan = json.dumps({"ops": [], "summary": {"consequences": [{"message": "restarts"}]}})
+        Run.objects.filter(pk=run.pk).update(plan=plan)
+        workflow = SimpleNamespace(get_absolute_url="/workflow/")
+        with mock.patch.object(actions, "workflow_for", return_value=workflow):
+            page = self.client_for(self.approver).get(run.get_absolute_url())
+        self.assertContains(page, "Open the approval workflow")
+        self.assertContains(page, "See the consequences in the summary.")
 
     def test_a_run_tells_no_schema_changes_from_not_knowing(self):
         run = self.waiting_run()
