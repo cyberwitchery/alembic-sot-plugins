@@ -114,7 +114,8 @@ try:
     code, _ = call(req, "POST", f"/plugins/alembic/runs/{run['id']}/approve/")
     check("requester cannot approve", code == 403, code)
 
-    code, _ = call(app, "POST", f"/plugins/alembic/runs/{run['id']}/approve/")
+    code, answer = call(app, "POST", f"/plugins/alembic/runs/{run['id']}/approve/")
+    check("approver approves", code == 202, (code, answer))
     run = wait(app, run["id"])
     check("approved run applies", run["status"]["value"] == "applied", run["error"])
     _, sites = call(app, "GET", f"/dcim/sites/?slug={SLUG_A}&slug={SLUG_B}")
@@ -131,7 +132,8 @@ try:
     edit = {"name": f"edited behind the plan {SUFFIX}"}
     code, _ = call(app, "PATCH", f"/dcim/sites/{site_b['id']}/", edit)
     check("target edited behind the plan", code == 200, code)
-    call(app, "POST", f"/plugins/alembic/runs/{run['id']}/approve/")
+    code, answer = call(app, "POST", f"/plugins/alembic/runs/{run['id']}/approve/")
+    check("approver approves the outdated plan", code == 202, (code, answer))
     run = wait(app, run["id"])
     check("target change makes the plan stale", run["status"]["value"] == "stale", run["error"])
     _, site = call(app, "GET", f"/dcim/sites/{site_b['id']}/")
