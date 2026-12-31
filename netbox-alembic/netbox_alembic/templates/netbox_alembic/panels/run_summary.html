@@ -29,6 +29,18 @@
         </td>
       </tr>
     {% endif %}
+    {% if consequences %}
+      <tr>
+        <th scope="row">{% trans "Consequences" %}</th>
+        <td>
+          {% for c in consequences %}
+            <div>{{ c.message|linebreaksbr }}</div>
+            {% for type_name, key in c.objects %}<div class="ms-3"><code>{{ type_name }}</code> <code>{{ key }}</code></div>{% endfor %}
+            {% if c.more %}<div class="ms-3 text-muted">{% blocktrans with more=c.more %}and {{ more }} more{% endblocktrans %}</div>{% endif %}
+          {% endfor %}
+        </td>
+      </tr>
+    {% endif %}
     {% if object.apply_report %}
       <tr><th scope="row">{% trans "Applied" %}</th><td>{{ object.apply_report.applied|length }}</td></tr>
     {% endif %}

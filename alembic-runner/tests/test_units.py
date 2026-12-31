@@ -36,7 +36,7 @@ from alembic_runner import (
     reconcile,
     token_env,
 )
-from alembic_runner.review import BUSY, deferred
+from alembic_runner.review import BUSY, MAX_NAMED, consequences, deferred
 
 
 def plan_bytes(ops, schema_preview=None):
@@ -228,6 +228,58 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(report.applied_count, 1)
         with self.assertRaises(DocumentError):
             ApplyReport.from_bytes(b"{}")
+
+
+class ConsequenceTests(unittest.TestCase):
+    SITE = {"uid": "u1", "type_name": "dcim.site"}
+    LEAF = {"uid": "u2", "type_name": "dcim.device"}
+    OPS = [
+        {**SITE, "op": "create", "desired": {"key": {"slug": "fra1"}}},
+        {**LEAF, "op": "create", "desired": {"key": {"site": "u1", "name": "leaf1"}}},
+        {**LEAF, "op": "update", "desired": {"key": {"site": "u1", "name": "leaf1"}}},
+        {"op": "delete", "uid": "u2", "type_name": "dcim.old", "key": {"name": "leaf0"}},
+    ]
+
+    def of_plan(self, *said, ops=OPS):
+        return consequences(json.dumps({"ops": ops, "summary": {"consequences": said}}))
+
+    def test_a_plan_names_what_causes_each_by_key(self):
+        old = {"uid": "u2", "type_name": "dcim.old"}
+        restart = {"message": "restarts", "ops": [self.SITE, self.LEAF, self.LEAF, old]}
+        self.assertEqual(
+            self.of_plan(restart, {"message": "reloads the firewall"}),
+            [
+                {
+                    "message": "restarts",
+                    "objects": [
+                        ("dcim.site", '{"slug": "fra1"}'),
+                        ("dcim.device", '{"name": "leaf1", "site": "fra1"}'),
+                        ("dcim.old", '{"name": "leaf0"}'),
+                    ],
+                    "more": 0,
+                },
+                {"message": "reloads the firewall", "objects": [], "more": 0},
+            ],
+        )
+
+    def test_a_drift_report_names_them_by_key_itself(self):
+        entry = {"type_name": "dcim.site", "key": {"slug": "fra1"}}
+        report = {"changed": [], "consequences": [{"message": "restarts", "ops": [entry]}]}
+        (row,) = consequences("", report)
+        self.assertEqual(row["objects"], [("dcim.site", '{"slug": "fra1"}')])
+
+    def test_a_long_list_is_cut_and_counted(self):
+        ops = [
+            {"op": "create", "uid": str(n), "type_name": "t", "desired": {"key": {"id": n}}}
+            for n in range(MAX_NAMED + 2)
+        ]
+        (row,) = self.of_plan({"message": "restarts", "ops": ops}, ops=ops)
+        self.assertEqual((len(row["objects"]), row["more"]), (MAX_NAMED, 2))
+
+    def test_a_plan_without_any_has_none(self):
+        # 0.14 writes no such key, and a plan may lack the summary.
+        for plan in ("", '{"ops": []}', '{"ops": [], "summary": {"create": 0}}'):
+            self.assertEqual(consequences(plan), [])
 
 
 class BackendTests(unittest.TestCase):

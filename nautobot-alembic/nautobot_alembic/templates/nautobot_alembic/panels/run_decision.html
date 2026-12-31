@@ -1,3 +1,6 @@
+{% if consequences and object.status == "awaiting_approval" %}
+  <p><strong>Applying does more than the changes below. See the consequences in the summary.</strong></p>
+{% endif %}
 {% if workflow %}
   <p>This run is decided through its approval workflow.</p>
   <a class="btn btn-primary" href="{{ workflow.get_absolute_url }}">Open the approval workflow</a>

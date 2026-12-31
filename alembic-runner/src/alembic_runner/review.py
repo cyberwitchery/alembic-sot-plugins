@@ -48,11 +48,16 @@ def _name(key):
     return "/".join(str(v) for v in values) if values else None
 
 
+def _key(op):
+    """the key of an op's object: a delete holds it itself, the others in `desired`."""
+    return op.get("key") or (op.get("desired") or {}).get("key")
+
+
 def _names(ops):
     """uid -> a readable name, for every object a plan creates or updates."""
     names = {}
     for op in ops:
-        name = _name(op.get("key") or (op.get("desired") or {}).get("key"))
+        name = _name(_key(op))
         if op.get("uid") and name:
             names[op["uid"]] = name
     return names
@@ -122,7 +127,7 @@ def group_ops(plan_text, known=None):
     names = {**(known or {}), **_names(ops)}
     grouped = defaultdict(lambda: defaultdict(list))
     for op in ops:
-        key = _readable(op.get("key") or (op.get("desired") or {}).get("key"), names)
+        key = _readable(_key(op), names)
         entry = {"key": _compact(key), "changes": _changes(op, names), "uid": op.get("uid")}
         grouped[op.get("op")][op.get("type_name")].append(entry)
     return [
@@ -130,3 +135,33 @@ def group_ops(plan_text, known=None):
         for kind in ("delete", "update", "create")
         if grouped.get(kind)
     ]
+
+
+# how many objects a consequence names, as `alembic plan` does; the rest are counted.
+MAX_NAMED = 50
+
+
+def consequences(plan_text, report=None, known=None):
+    """what applying does beyond the ops, as the backend said when it was planned:
+    each message with the objects whose ops cause it, and none where any apply does.
+    a plan names them by uid, a drift report by key."""
+    plan = json.loads(plan_text) if plan_text else {}
+    ops = plan.get("ops", [])
+    names = {**(known or {}), **_names(ops)}
+    keys = {(op.get("type_name"), op.get("uid")): _key(op) for op in ops}
+    rows = []
+    for said in (report or plan.get("summary") or {}).get("consequences") or ():
+        objects = {}
+        for op in said.get("ops") or ():
+            type_name = op.get("type_name")
+            key = op.get("key") or keys.get((type_name, op.get("uid")))
+            # a dict, since an object that is created and then updated is named once.
+            objects[type_name, _compact(_readable(key, names))] = None
+        rows.append(
+            {
+                "message": said.get("message"),
+                "objects": list(objects)[:MAX_NAMED],
+                "more": max(0, len(objects) - MAX_NAMED),
+            }
+        )
+    return rows

@@ -3,6 +3,9 @@
 
 {% block panel_content %}
   <div class="card-body">
+    {% if consequences and object.status == "awaiting_approval" %}
+      <p><strong>{% trans "Applying does more than the changes below. See the consequences in the summary." %}</strong></p>
+    {% endif %}
     {% if can_decide %}
       <p>{% trans "Applying writes this plan to" %} <a href="{{ object.flow.target.get_absolute_url }}">{{ object.flow.target }}</a>.
         {% trans "Before it writes, the objects this plan creates or updates are checked against the target again. If applying would overwrite a change to one of them, nothing is written." %}</p>

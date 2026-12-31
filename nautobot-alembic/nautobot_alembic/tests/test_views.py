@@ -123,6 +123,33 @@ class PageTests(ViewTestCase):
             Run.objects.filter(pk=run.pk).update(status=RunStatus.STALE.value, error=reason)
             self.assertContains(self.client_for(self.viewer).get(run.get_absolute_url()), reason)
 
+    def test_a_run_says_what_applying_does_beyond_its_ops(self):
+        run = self.waiting_run()
+        leaves = [{"uid": f"u{n}", "type_name": "t.x"} for n in range(52)]
+        ops = [
+            {"op": "create", **leaf, "desired": {"key": {"name": f"leaf-{leaf['uid']}."}}}
+            for leaf in leaves
+        ]
+        restart = {"message": "restarts <every>\nservice", "ops": leaves}
+        plan = json.dumps({"ops": ops, "summary": {"consequences": [restart]}})
+        Run.objects.filter(pk=run.pk).update(plan=plan)
+        said, hint = "restarts &lt;every&gt;<br>service", "See the consequences in the summary."
+        page = self.client_for(self.approver).get(run.get_absolute_url())
+        self.assertContains(page, said)
+        self.assertContains(page, hint)
+        # the first fifty are named there and in the changes, the others are counted.
+        self.assertContains(page, "leaf-u49.", count=2)
+        self.assertContains(page, "leaf-u50.", count=1)
+        self.assertContains(page, "and 2 more")
+        Run.objects.filter(pk=run.pk).update(status=RunStatus.APPLIED.value)
+        page = self.client_for(self.approver).get(run.get_absolute_url())
+        self.assertContains(page, said)
+        self.assertNotContains(page, hint)
+        # this one is never applied, so nothing follows from it.
+        Run.objects.filter(pk=run.pk).update(status=RunStatus.NO_CHANGES.value)
+        page = self.client_for(self.approver).get(run.get_absolute_url())
+        self.assertNotContains(page, said)
+
     def test_a_run_tells_no_schema_changes_from_not_knowing(self):
         run = self.waiting_run()
         nothing, unknown = "No schema changes", "Alembic could not preview it"
