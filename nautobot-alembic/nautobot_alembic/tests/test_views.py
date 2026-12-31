@@ -123,6 +123,31 @@ class PageTests(ViewTestCase):
             Run.objects.filter(pk=run.pk).update(status=RunStatus.STALE.value, error=reason)
             self.assertContains(self.client_for(self.viewer).get(run.get_absolute_url()), reason)
 
+    def test_a_run_tells_no_schema_changes_from_not_knowing(self):
+        run = self.waiting_run()
+        nothing, unknown = "No schema changes", "Alembic could not preview it"
+        for preview, shown, hidden in (({}, nothing, unknown), (None, unknown, nothing)):
+            Run.objects.filter(pk=run.pk).update(summary={"create": 1, "schema_preview": preview})
+            page = self.client_for(self.approver).get(run.get_absolute_url())
+            self.assertContains(page, shown)
+            self.assertNotContains(page, hidden)
+
+    def test_a_run_without_changes_says_what_matches(self):
+        run = self.waiting_run()
+        match = "The target already matches the inventory."
+        unknown = "Whether the schema does is not known."
+        for kind, summary, shown, hidden in (
+            ("plan", {"create": 0, "schema_preview": {}}, match, unknown),
+            ("plan", {"create": 0, "schema_preview": None}, unknown, match),
+            ("drift", {"changed": 0}, match, unknown),
+        ):
+            Run.objects.filter(pk=run.pk).update(
+                kind=kind, status=RunStatus.NO_CHANGES.value, summary=summary
+            )
+            page = self.client_for(self.approver).get(run.get_absolute_url())
+            self.assertContains(page, shown)
+            self.assertNotContains(page, hidden)
+
     def test_decision_is_offered_only_to_an_approver(self):
         run = self.waiting_run()
         page = self.client_for(self.approver).get(run.get_absolute_url()).content.decode()

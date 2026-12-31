@@ -42,6 +42,12 @@ default), someone other than the requester decides a run.
   its approval: the version that applies decides how schema is provisioned. one
   case does not survive going back to 0.14, which cannot read a plan that lists
   `consequences`: the run ends `stale`, with nothing written. plan again.
+- when a plan has no schema preview, because it failed or the adapter has none, the
+  run's page says that schema changes are not known, and the run's output says why.
+  alembic 0.15 asks the adapter again before it applies such a plan, and refuses it
+  unless nothing has to change. alembic 0.14 provisions what the backend needs,
+  though no approver saw it; through an adapter without a preview, only in a flow
+  that allows deletes.
 - apply writes exactly the plan that was approved: the job checks the stored
   plan against the hash recorded at approval.
 - before it writes, alembic checks the objects the plan creates or updates against

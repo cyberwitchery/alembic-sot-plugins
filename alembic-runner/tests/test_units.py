@@ -200,6 +200,11 @@ class PlanTests(unittest.TestCase):
         plan = Plan.from_bytes(plan_bytes([], {"created_fields": ["dcim.device.x"]}))
         self.assertFalse(plan.is_empty)
 
+    def test_no_preview_is_not_an_empty_one(self):
+        self.assertIsNone(Plan.from_bytes(plan_bytes([CREATE])).schema_preview)
+        self.assertEqual(Plan.from_bytes(plan_bytes([CREATE], {})).schema_preview, {})
+        self.assertFalse(Plan.from_bytes(plan_bytes([CREATE])).lists_schema_changes)
+
     def test_sha256_is_of_the_bytes(self):
         raw = plan_bytes([CREATE])
         self.assertEqual(Plan.from_bytes(raw).sha256, hashlib.sha256(raw).hexdigest())

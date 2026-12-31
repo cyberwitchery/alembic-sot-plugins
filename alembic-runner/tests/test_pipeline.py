@@ -211,6 +211,14 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(outcome.status, RunStatus.STALE)
         self.assertEqual(outcome.fields["error"], TARGET_CHANGED)
 
+    def test_a_run_keeps_that_its_schema_is_not_known(self):
+        self.assertEqual(
+            self.plan("1").fields["summary"]["schema_preview"],
+            {"created_object_types": ["dcim.site"]},
+        )
+        self.store.write_text(json.dumps({"next_id": 1, "objects": {}, "no_preview": True}))
+        self.assertIsNone(self.plan("2").fields["summary"]["schema_preview"])
+
     def test_a_plan_without_a_preview_is_stale_when_the_target_needs_schema(self):
         # nothing changed in the target: the plan could not say what it needs.
         if self.runner.version() < PROVISION_FLAG:
