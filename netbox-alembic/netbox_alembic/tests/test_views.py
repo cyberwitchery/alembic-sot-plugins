@@ -190,6 +190,20 @@ class PageTests(ViewTestCase):
             for text in texts:
                 self.assertContains(page, text, count=int(text == shown))
 
+    def test_a_drift_run_says_what_converging_only_its_schema_does(self):
+        run = self.waiting_run()
+        sites = {"created_object_types": ["dcim.site"]}
+        said = {"consequences": [{"message": "restarts every service"}]}
+        for schema, shown in (
+            ({"schema_preview": sites}, 1),
+            # with nothing to converge, nothing follows either.
+            ({"schema_preview": {}}, 0),
+            ({"schema_preview": {"created_object_types": []}}, 0),
+            ({}, 0),
+        ):
+            page = self.page_without_ops(run, "drift", RunStatus.NO_CHANGES, {**schema, **said})
+            self.assertContains(page, "restarts every service", count=shown)
+
     def test_decision_is_offered_only_to_an_approver(self):
         run = self.waiting_run()
         page = self.client_for(self.approver).get(run.get_absolute_url()).content.decode()

@@ -10,7 +10,7 @@
 - a run's page lists what applying does beyond the ops, such as restarting a service, when an adapter says so (`consequences` in a plan or drift report by alembic 0.15), and points to it above the approve button
 - a run whose plan has no schema preview, because it failed, the adapter has none or the target can only be read, says that schema changes are not known, also if it was planned before this version. it used to say `No schema changes`, and `The target already matches the inventory.` if the plan had no ops either
 - **breaking** when a plan has no schema preview, `schema_preview` in the run's `summary` is `null` in the api, and `alembic-runner`'s `Plan.schema_preview` is `None`. both were `{}`, so code that goes through the kinds fails on such a plan; `{}` now only means that no schema changes. a run planned before this version keeps its `{}` in the api
-- a drift run's page lists the schema changes in its report, or says that they are not known. a drift run that found no drift used to say `The target already matches the inventory.` in those cases as well; it now says so only if the report lists no schema changes
+- a drift run's page lists the schema changes in its report, or says that they are not known. a drift run that found no drift used to say `The target already matches the inventory.` in those cases as well; it now says so only if the report lists no schema changes. if it lists some, the page lists the consequences of converging them as well
 
 ## [0.4.0] - 2026-12-05
 

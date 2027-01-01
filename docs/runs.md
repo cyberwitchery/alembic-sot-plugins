@@ -121,7 +121,8 @@ a drift run (`alembic plan --report`) records how the target differs from the
 inventory and never goes to approval. its page lists the schema changes as a plan's
 does, or says that they are not known. alembic does not count them as drift: when
 only the schema differs, the run ends `no_changes`, and its page says that the
-objects match but the schema does not.
+objects match but the schema does not, and lists the consequences of converging
+it.
 
 ## input retention
 
