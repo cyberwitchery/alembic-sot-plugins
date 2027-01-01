@@ -17,11 +17,11 @@
       <tr>
         <th scope="row">{% trans "Schema" %}</th>
         <td>
-          {% if object.summary.schema_preview is None %}
+          {% if schema_changes is None %}
             {% trans "Not known. Alembic could not preview it, the output says why." %}
           {% else %}
-            {% for kind, names in object.summary.schema_preview.items %}
-              {% if names %}<div><span class="text-muted">{{ kind }}:</span> <code>{{ names|join:", " }}</code></div>{% endif %}
+            {% for kind, names in schema_changes.items %}
+              <div><span class="text-muted">{{ kind }}:</span> <code>{{ names|join:", " }}</code></div>
             {% empty %}
               <span class="text-muted">{% trans "No schema changes" %}</span>
             {% endfor %}

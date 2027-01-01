@@ -24,7 +24,11 @@ from netbox_alembic.models import Backend, Flow, Run
 
 SETTINGS = {"netbox_alembic": {**AlembicConfig.default_settings}}
 PLAN = json.dumps(
-    {"schema": {"types": {}}, "ops": [{"op": "create", "uid": "u", "type_name": "t"}]}
+    {
+        "schema": {"types": {}},
+        "ops": [{"op": "create", "uid": "u", "type_name": "t"}],
+        "schema_preview": {},
+    }
 )
 
 
@@ -130,26 +134,39 @@ class PageTests(ViewTestCase):
         page = self.client_for(self.approver).get(run.get_absolute_url())
         self.assertNotContains(page, said)
 
-    def test_a_run_tells_no_schema_changes_from_not_knowing(self):
+    def test_a_run_says_what_its_plan_says_about_the_schema(self):
         run = self.waiting_run()
-        nothing, unknown = "No schema changes", "Alembic could not preview it"
-        for preview, shown, hidden in (({}, nothing, unknown), (None, unknown, nothing)):
-            Run.objects.filter(pk=run.pk).update(summary={"create": 1, "schema_preview": preview})
+        # earlier versions kept this for a plan without a preview too.
+        self.assertEqual(run.summary["schema_preview"], {})
+        sites = {"created_object_types": ["dcim.site"], "created_fields": []}
+        texts = (
+            "No schema changes",
+            "Not known. Alembic could not preview it, the output says why.",
+            "<code>dcim.site</code>",
+        )
+        for preview, shown in (
+            ({"schema_preview": {}}, texts[0]),
+            ({}, texts[1]),
+            ({"schema_preview": sites}, texts[2]),
+        ):
+            Run.objects.filter(pk=run.pk).update(plan=json.dumps({"ops": [], **preview}))
             page = self.client_for(self.approver).get(run.get_absolute_url())
-            self.assertContains(page, shown)
-            self.assertNotContains(page, hidden)
+            for text in texts:
+                self.assertContains(page, text, count=int(text == shown))
+            self.assertNotContains(page, "created_fields")
 
     def test_a_run_without_changes_says_what_matches(self):
         run = self.waiting_run()
+        self.assertEqual(run.summary["schema_preview"], {})
         match = "The target already matches the inventory."
         unknown = "Whether the schema does is not known."
-        for kind, summary, shown, hidden in (
-            ("plan", {"create": 0, "schema_preview": {}}, match, unknown),
-            ("plan", {"create": 0, "schema_preview": None}, unknown, match),
-            ("drift", {"changed": 0}, match, unknown),
+        for kind, plan, shown, hidden in (
+            ("plan", '{"ops": [], "schema_preview": {}}', match, unknown),
+            ("plan", '{"ops": []}', unknown, match),
+            ("drift", "", match, unknown),
         ):
             Run.objects.filter(pk=run.pk).update(
-                kind=kind, status=RunStatus.NO_CHANGES.value, summary=summary
+                kind=kind, status=RunStatus.NO_CHANGES.value, plan=plan
             )
             page = self.client_for(self.approver).get(run.get_absolute_url())
             self.assertContains(page, shown)

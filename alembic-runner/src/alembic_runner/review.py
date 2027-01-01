@@ -137,6 +137,13 @@ def group_ops(plan_text, known=None):
     ]
 
 
+def schema_changes(plan_text):
+    """what applying does to the target's schema: names by kind of change, without the
+    kinds that have none. None when the plan has no preview: nobody knows then."""
+    preview = json.loads(plan_text).get("schema_preview") if plan_text else None
+    return None if preview is None else {kind: names for kind, names in preview.items() if names}
+
+
 # how many objects a consequence names, as `alembic plan` does; the rest are counted.
 MAX_NAMED = 50
 

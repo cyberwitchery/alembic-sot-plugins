@@ -10,6 +10,7 @@ from ..review import (
     drift_rows,
     group_ops,
     input_names,
+    schema_changes,
 )
 from ..status import RunStatus
 
@@ -24,10 +25,10 @@ SHOWS_OUTPUT = (
 
 def run_context(run, user, refusal: str | None, decided_elsewhere: bool = False) -> dict:
     """the review context of `run`'s page for `user`: whether it is busy, its
-    output, its ops and drift rows, what applying does beyond them, and what `user`
-    may do with it. `refusal` is why `user` may not decide the run (the host's
-    `actions.refusal`); a run the host decides elsewhere (nautobot's approval
-    workflow) is not decided on its page."""
+    output, its ops and drift rows, what applying does to the schema and beyond
+    that, and what `user` may do with it. `refusal` is why `user` may not decide the
+    run (the host's `actions.refusal`); a run the host decides elsewhere (nautobot's
+    approval workflow) is not decided on its page."""
     label = run._meta.app_label
     decidable = run.status == RunStatus.AWAITING_APPROVAL.value and not decided_elsewhere
     held = deferred(run.status, run.error)
@@ -39,6 +40,8 @@ def run_context(run, user, refusal: str | None, decided_elsewhere: bool = False)
         "show_output": run.status in SHOWS_OUTPUT,
         "op_groups": group_ops(run.plan, names),
         "drift_rows": drift_rows(run.drift_report, names),
+        # from the plan: `summary` holds `{}` for an older run without a preview as well.
+        "schema_changes": schema_changes(run.plan),
         "consequences": consequences(run.plan, run.drift_report, names) if applies else [],
         "can_decide": decidable and refusal is None,
         "decide_reason": refusal if decidable else None,

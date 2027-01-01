@@ -36,7 +36,7 @@ from alembic_runner import (
     reconcile,
     token_env,
 )
-from alembic_runner.review import BUSY, MAX_NAMED, consequences, deferred
+from alembic_runner.review import BUSY, MAX_NAMED, consequences, deferred, schema_changes
 
 
 def plan_bytes(ops, schema_preview=None):
@@ -280,6 +280,23 @@ class ConsequenceTests(unittest.TestCase):
         # 0.14 writes no such key, and a plan may lack the summary.
         for plan in ("", '{"ops": []}', '{"ops": [], "summary": {"create": 0}}'):
             self.assertEqual(consequences(plan), [])
+
+
+class SchemaChangeTests(unittest.TestCase):
+    def test_a_plan_lists_its_schema_changes_by_kind(self):
+        sites = {"created_object_types": ["dcim.site"]}
+        for preview, listed in (
+            ({**sites, "created_fields": []}, sites),
+            ({"created_fields": []}, {}),
+            ({}, {}),
+        ):
+            with self.subTest(preview=preview):
+                self.assertEqual(schema_changes(plan_bytes([], preview).decode()), listed)
+
+    def test_without_a_preview_they_are_not_known(self):
+        for plan in ("", plan_bytes([CREATE]).decode(), '{"ops": [], "schema_preview": null}'):
+            with self.subTest(plan=plan):
+                self.assertIsNone(schema_changes(plan))
 
 
 class BackendTests(unittest.TestCase):
