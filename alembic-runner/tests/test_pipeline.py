@@ -21,6 +21,7 @@ from alembic_runner.pipeline import (
     snapshot,
 )
 from alembic_runner.plan import sha256
+from alembic_runner.review import schema_changes
 from alembic_runner.runner import PROVISION_FLAG, Completed
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -218,6 +219,20 @@ class PipelineTests(unittest.TestCase):
         )
         self.store.write_text(json.dumps({"next_id": 1, "objects": {}, "no_preview": True}))
         self.assertIsNone(self.plan("2").fields["summary"]["schema_preview"])
+
+    def test_a_drift_run_without_drift_keeps_what_the_schema_needs(self):
+        # alembic calls it no drift when only the schema differs.
+        self.files = {"inv.yaml": INVENTORY.partition("objects:")[0] + "objects: []\n"}
+        for store, listed in (
+            ({"types": ["dcim.site"]}, {}),
+            ({}, {"created_object_types": ["dcim.site"]}),
+            ({"no_preview": True}, None),
+        ):
+            with self.subTest(store=store):
+                self.store.write_text(json.dumps({"next_id": 1, "objects": {}, **store}))
+                outcome = self.plan("1", drift=True)
+                self.assertEqual(outcome.status, RunStatus.NO_CHANGES)
+                self.assertEqual(schema_changes("", outcome.fields["drift_report"]), listed)
 
     def test_a_plan_without_a_preview_is_stale_when_the_target_needs_schema(self):
         # nothing changed in the target: the plan could not say what it needs.

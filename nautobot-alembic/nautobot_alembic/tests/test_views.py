@@ -165,7 +165,18 @@ class PageTests(ViewTestCase):
         self.assertContains(page, "Open the approval workflow")
         self.assertContains(page, "See the consequences in the summary.")
 
-    def test_a_run_says_what_its_plan_says_about_the_schema(self):
+    def page_without_ops(self, run, kind, status, preview):
+        """`run`'s page when its plan or drift report holds only `preview`."""
+        report = {"changed": [], "missing": [], "extra": [], **preview}
+        Run.objects.filter(pk=run.pk).update(
+            kind=kind,
+            status=status.value,
+            plan=json.dumps({"ops": [], **preview}) if kind == "plan" else "",
+            drift_report=report if kind == "drift" else None,
+        )
+        return self.client_for(self.approver).get(run.get_absolute_url())
+
+    def test_a_run_says_what_its_plan_or_report_says_about_the_schema(self):
         run = self.waiting_run()
         # earlier versions kept this for a plan without a preview too.
         self.assertEqual(run.summary["schema_preview"], {})
@@ -175,33 +186,74 @@ class PageTests(ViewTestCase):
             "Not known. Alembic recorded no schema preview; see the output.",
             "<code>dcim.site</code>",
         )
-        for preview, shown in (
-            ({"schema_preview": {}}, texts[0]),
-            ({}, texts[1]),
-            ({"schema_preview": sites}, texts[2]),
+        for kind, status in (
+            ("plan", RunStatus.AWAITING_APPROVAL),
+            ("drift", RunStatus.DRIFTED),
+            ("drift", RunStatus.NO_CHANGES),
         ):
-            Run.objects.filter(pk=run.pk).update(plan=json.dumps({"ops": [], **preview}))
-            page = self.client_for(self.approver).get(run.get_absolute_url())
-            for text in texts:
-                self.assertContains(page, text, count=int(text == shown))
-            self.assertNotContains(page, "created_fields")
+            for preview, shown in (
+                ({"schema_preview": {}}, texts[0]),
+                ({}, texts[1]),
+                ({"schema_preview": sites}, texts[2]),
+            ):
+                page = self.page_without_ops(run, kind, status, preview)
+                for text in texts:
+                    self.assertContains(page, text, count=int(text == shown))
+                self.assertNotContains(page, "created_fields")
 
     def test_a_run_without_changes_says_what_matches(self):
         run = self.waiting_run()
         self.assertEqual(run.summary["schema_preview"], {})
-        match = "The target already matches the inventory."
-        unknown = "Whether the schema does is not known."
-        for kind, plan, shown, hidden in (
-            ("plan", '{"ops": [], "schema_preview": {}}', match, unknown),
-            ("plan", '{"ops": []}', unknown, match),
-            ("drift", "", match, unknown),
+        sites = {"created_object_types": ["dcim.site"]}
+        texts = (
+            "The target already matches the inventory.",
+            "The objects already match the inventory, but the schema does not.",
+            "The objects already match the inventory. Whether the schema does is not known.",
+        )
+        for kind, preview, shown in (
+            ("plan", {"schema_preview": {}}, texts[0]),
+            ("plan", {}, texts[2]),
+            ("drift", {"schema_preview": {}}, texts[0]),
+            ("drift", {"schema_preview": sites}, texts[1]),
+            ("drift", {}, texts[2]),
+        ):
+            page = self.page_without_ops(run, kind, RunStatus.NO_CHANGES, preview)
+            for text in texts:
+                self.assertContains(page, text, count=int(text == shown))
+
+    def test_a_drift_run_says_what_converging_only_its_schema_does(self):
+        run = self.waiting_run()
+        sites = {"created_object_types": ["dcim.site"]}
+        said = {"consequences": [{"message": "restarts every service"}]}
+        for schema, shown in (
+            ({"schema_preview": sites}, 1),
+            # with nothing to converge, nothing follows either.
+            ({"schema_preview": {}}, 0),
+            ({"schema_preview": {"created_object_types": []}}, 0),
+            ({}, 0),
+        ):
+            page = self.page_without_ops(run, "drift", RunStatus.NO_CHANGES, {**schema, **said})
+            self.assertContains(page, "restarts every service", count=shown)
+
+    def test_a_drift_run_without_a_report_does_not_say_that_nothing_drifted(self):
+        run = self.waiting_run()
+        report = {"changed": [], "missing": [], "extra": []}
+        texts = ("No drift.", "No drift report.")
+        for status, drift_report, shown in (
+            (RunStatus.NO_CHANGES, report, texts[0]),
+            (RunStatus.FAILED, None, texts[1]),
+            (RunStatus.PLANNING, None, texts[1]),
         ):
             Run.objects.filter(pk=run.pk).update(
-                kind=kind, status=RunStatus.NO_CHANGES.value, plan=plan
+                kind="drift", status=status.value, plan="", drift_report=drift_report
             )
-            page = self.client_for(self.approver).get(run.get_absolute_url())
-            self.assertContains(page, shown)
-            self.assertNotContains(page, hidden)
+            # no job works on the run here, and its page would end it for that.
+            with mock.patch("nautobot_alembic.views.actions.reconcile"):
+                page = self.client_for(self.approver).get(run.get_absolute_url())
+            run.refresh_from_db()
+            self.assertEqual(run.status, status.value)
+            for text in texts:
+                self.assertContains(page, text, count=int(text == shown))
 
     def test_decision_is_offered_only_to_an_approver(self):
         run = self.waiting_run()

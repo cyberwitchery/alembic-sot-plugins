@@ -13,8 +13,10 @@
         {% endfor %}
       </tbody>
     </table>
-  {% else %}
+  {% elif object.drift_report %}
     <span class="text-muted">No drift.</span>
+  {% else %}
+    <span class="text-muted">No drift report.</span>
   {% endif %}
 {% elif op_groups %}
   <table class="table table-sm">

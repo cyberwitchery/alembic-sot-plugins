@@ -56,8 +56,10 @@
 {% elif object.status == "applied" %}
   <span class="text-muted">Applied.</span>
 {% elif object.status == "no_changes" %}
-  {% if object.kind == "plan" and schema_changes is None %}
+  {% if schema_changes is None %}
     <span class="text-muted">The objects already match the inventory. Whether the schema does is not known.</span>
+  {% elif schema_changes %}
+    <span class="text-muted">The objects already match the inventory, but the schema does not. See the schema changes in the summary.</span>
   {% else %}
     <span class="text-muted">The target already matches the inventory.</span>
   {% endif %}

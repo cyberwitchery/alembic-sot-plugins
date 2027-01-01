@@ -14,21 +14,21 @@
       <tr><th scope="row">{% trans "Create" %}</th><td>{{ object.summary.create|default:0 }}</td></tr>
       <tr><th scope="row">{% trans "Update" %}</th><td>{{ object.summary.update|default:0 }}</td></tr>
       <tr><th scope="row">{% trans "Delete" %}</th><td>{{ object.summary.delete|default:0 }}</td></tr>
-      <tr>
-        <th scope="row">{% trans "Schema" %}</th>
-        <td>
-          {% if schema_changes is None %}
-            {% trans "Not known. Alembic recorded no schema preview; see the output." %}
-          {% else %}
-            {% for kind, names in schema_changes.items %}
-              <div><span class="text-muted">{{ kind }}:</span> <code>{{ names|join:", " }}</code></div>
-            {% empty %}
-              <span class="text-muted">{% trans "No schema changes" %}</span>
-            {% endfor %}
-          {% endif %}
-        </td>
-      </tr>
     {% endif %}
+    <tr>
+      <th scope="row">{% trans "Schema" %}</th>
+      <td>
+        {% if schema_changes is None %}
+          {% trans "Not known. Alembic recorded no schema preview; see the output." %}
+        {% else %}
+          {% for kind, names in schema_changes.items %}
+            <div><span class="text-muted">{{ kind }}:</span> <code>{{ names|join:", " }}</code></div>
+          {% empty %}
+            <span class="text-muted">{% trans "No schema changes" %}</span>
+          {% endfor %}
+        {% endif %}
+      </td>
+    </tr>
     {% if consequences %}
       <tr>
         <th scope="row">{% trans "Consequences" %}</th>

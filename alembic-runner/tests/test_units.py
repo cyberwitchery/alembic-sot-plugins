@@ -317,6 +317,16 @@ class SchemaChangeTests(unittest.TestCase):
             with self.subTest(plan=plan):
                 self.assertIsNone(schema_changes(plan))
 
+    def test_a_drift_report_lists_its_own(self):
+        sites = {"created_object_types": ["dcim.site"]}
+        for preview, listed in (
+            ({"schema_preview": sites}, sites),
+            ({"schema_preview": {}}, {}),
+            ({}, None),
+        ):
+            with self.subTest(preview=preview):
+                self.assertEqual(schema_changes("", {"changed": [], **preview}), listed)
+
 
 class BackendTests(unittest.TestCase):
     def test_config_document(self):

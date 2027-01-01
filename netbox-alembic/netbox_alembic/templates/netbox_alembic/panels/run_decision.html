@@ -58,8 +58,10 @@
     {% elif object.status == "drifted" %}
       <span class="text-muted">{% trans "A drift report is never applied. Plan to bring the target back to the inventory." %}</span>
     {% elif object.status == "no_changes" %}
-      {% if object.kind == "plan" and schema_changes is None %}
+      {% if schema_changes is None %}
         <span class="text-muted">{% trans "The objects already match the inventory. Whether the schema does is not known." %}</span>
+      {% elif schema_changes %}
+        <span class="text-muted">{% trans "The objects already match the inventory, but the schema does not. See the schema changes in the summary." %}</span>
       {% else %}
         <span class="text-muted">{% trans "The target already matches the inventory." %}</span>
       {% endif %}

@@ -17,8 +17,10 @@
           {% endfor %}
         </tbody>
       </table>
-    {% else %}
+    {% elif object.drift_report %}
       <div class="card-body text-muted">{% trans "No drift." %}</div>
+    {% else %}
+      <div class="card-body text-muted">{% trans "No drift report." %}</div>
     {% endif %}
   {% elif op_groups %}
     <table class="table table-sm">
