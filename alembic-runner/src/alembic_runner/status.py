@@ -21,6 +21,7 @@ class RunStatus(str, Enum):
     APPLIED = "applied"
     STALE = "stale"
     APPLY_FAILED = "apply_failed"
+    OUTCOME_UNKNOWN = "outcome_unknown"
 
 
 TRANSITIONS: dict[RunStatus, frozenset[RunStatus]] = {
@@ -39,14 +40,22 @@ TRANSITIONS: dict[RunStatus, frozenset[RunStatus]] = {
         {RunStatus.APPROVED, RunStatus.REJECTED, RunStatus.SUPERSEDED, RunStatus.EXPIRED}
     ),
     RunStatus.APPROVED: frozenset({RunStatus.APPLYING, RunStatus.FAILED, RunStatus.SUPERSEDED}),
-    RunStatus.APPLYING: frozenset({RunStatus.APPLIED, RunStatus.STALE, RunStatus.APPLY_FAILED}),
+    RunStatus.APPLYING: frozenset(
+        {
+            RunStatus.APPLIED,
+            RunStatus.STALE,
+            RunStatus.APPLY_FAILED,
+            RunStatus.OUTCOME_UNKNOWN,
+        }
+    ),
     # a failed apply leaves a journal behind: re-running the same plan resumes it.
     # a newer plan for the flow takes that option away.
     RunStatus.APPLY_FAILED: frozenset({RunStatus.APPLYING, RunStatus.SUPERSEDED}),
 }
 
 # a run in one of these is over: no move leaves it. a failed apply is not, it can
-# still resume.
+# still resume. one whose outcome is unknown is: a create got no answer, and the same
+# plan again could create objects twice.
 TERMINAL = frozenset(s for s in RunStatus if s not in TRANSITIONS)
 
 # at most one run per flow is in one of these; hosts enforce it in the database.

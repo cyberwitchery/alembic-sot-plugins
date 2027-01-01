@@ -94,6 +94,37 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(outcome.fields["error"], reason)
             self.assertIn("Error: refused", outcome.fields["output"])
 
+    def test_an_apply_that_must_not_run_again_ends_the_run(self):
+        # as alembic 0.15 prints it, shortened.
+        c = Completed(
+            ["alembic", "apply"],
+            76,
+            "",
+            "Error: apply stopped after 1 of 2 create/update operations, and running the same "
+            "plan again could create objects twice\n\nCaused by:\n    0: netbox did not say "
+            "whether it created 1 ipam.vlan object(s), so they may exist",
+            0.1,
+        )
+        lost = ApplyOutcome(c, error=c.describe(), outcome_unknown=True)
+        runner = mock.Mock(apply=mock.Mock(return_value=lost))
+        with self.assertLogs(LOG, "ERROR") as logs:
+            outcome = apply_run(runner, None, "1", None, "", "earlier", LOG)
+        self.assertEqual(outcome.status, RunStatus.OUTCOME_UNKNOWN)
+        self.assertTrue(outcome.finished)
+        error = outcome.fields["error"]
+        self.assertTrue(error.startswith("alembic apply exited 76: "))
+        self.assertTrue(error.endswith("so they may exist"))
+        self.assertTrue(outcome.fields["output"].startswith("earlier\n\n$ alembic apply\nError: "))
+        self.assertEqual(logs.records[0].getMessage(), error)
+
+    def test_any_other_failed_apply_can_be_resumed(self):
+        for code in (None, 1, 69, 75):
+            c = Completed(["alembic", "apply"], code, "", "Error: boom", 0.1, code is None)
+            runner = mock.Mock(apply=mock.Mock(return_value=ApplyOutcome(c, error=c.describe())))
+            with self.assertRaises(RunFailed) as ctx:
+                apply_run(runner, None, "1", None, "", "", LOG)
+            self.assertIn("Error: boom", str(ctx.exception))
+
 
 ALEMBIC = shutil.which(os.environ.get("ALEMBIC", "alembic"))
 

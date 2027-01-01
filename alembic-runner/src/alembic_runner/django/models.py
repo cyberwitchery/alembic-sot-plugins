@@ -27,6 +27,7 @@ STATUS_TONES = {
     RunStatus.APPLIED.value: "success",
     RunStatus.STALE.value: "changed",
     RunStatus.APPLY_FAILED.value: "failure",
+    RunStatus.OUTCOME_UNKNOWN.value: "failure",
 }
 
 

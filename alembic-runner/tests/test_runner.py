@@ -148,6 +148,20 @@ class FakeBinaryTests(unittest.TestCase):
         self.assertIsNone(outcome.error)
         self.assertIsNone(outcome.report)
 
+    def test_apply_exit_76_must_not_be_resumed(self):
+        plan = Plan.from_bytes(b'{"ops": []}')
+        self.behave("exit 76")
+        outcome = self.runner.apply(self.flow, "9", plan, plan.sha256)
+        self.assertTrue(outcome.outcome_unknown)
+        self.assertFalse(outcome.stale)
+        self.assertTrue(outcome.error.startswith("alembic apply exited 76: "))
+        self.assertIn("could create objects twice", outcome.error)
+        for code in (1, 69, 75):
+            self.behave(f"exit {code}")
+            outcome = self.runner.apply(self.flow, "9", plan, plan.sha256)
+            self.assertTrue(outcome.error.startswith(f"alembic apply exited {code}"))
+            self.assertFalse(outcome.outcome_unknown, code)
+
     def test_apply_refused_for_schema_the_plan_does_not_list_is_stale(self):
         self.fail_with(
             "state: ./.alembic/state/netbox.json for netbox, 1 bindings\n"

@@ -6,7 +6,12 @@ from ..review import BUSY, PLAN_AGAIN, deferred, drift_rows, group_ops, input_na
 from ..status import RunStatus
 
 # a run that ended in one of these shows what alembic printed.
-SHOWS_OUTPUT = (RunStatus.FAILED.value, RunStatus.STALE.value, RunStatus.APPLY_FAILED.value)
+SHOWS_OUTPUT = (
+    RunStatus.FAILED.value,
+    RunStatus.STALE.value,
+    RunStatus.APPLY_FAILED.value,
+    RunStatus.OUTCOME_UNKNOWN.value,
+)
 
 
 def run_context(run, user, refusal: str | None, decided_elsewhere: bool = False) -> dict:

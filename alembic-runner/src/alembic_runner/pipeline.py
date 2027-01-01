@@ -194,13 +194,19 @@ def apply_run(
     logger: logging.Logger,
 ) -> Outcome:
     """apply the approved plan. alembic refuses it, writing nothing, when the
-    target changed since it was made or needs schema changes it does not list."""
+    target changed since it was made or needs schema changes it does not list. a
+    failed apply can be resumed, except where the same plan again could create
+    objects twice: that ends the run."""
     outcome = runner.apply(flow, run, plan, approved_sha256)
     output = output_text(outcome.completed, before=before)
     if outcome.stale:
         reason = SCHEMA_UNLISTED if outcome.unlisted_schema else TARGET_CHANGED
         logger.info(reason)
         return Outcome(RunStatus.STALE, {"output": output, "error": reason})
+    if outcome.outcome_unknown:
+        error = str(failed(outcome, output))
+        logger.error(error)
+        return Outcome(RunStatus.OUTCOME_UNKNOWN, {"output": output, "error": error})
     if outcome.error:
         raise failed(outcome, output)
     logger.info(f"applied {outcome.report.applied_count} operations")

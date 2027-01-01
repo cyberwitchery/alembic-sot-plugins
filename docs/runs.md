@@ -50,6 +50,16 @@ default), someone other than the requester decides a run.
   not checked, and neither is a target that alembic can only write to.
 - a failed apply can be resumed; alembic checks the target again and its
   journal skips what already landed.
+- one failed apply cannot be resumed: in a flow with *no adopt*, netbox or
+  nautobot may never answer a create, so alembic does not know whether its objects
+  are there, and the same plan again could create them twice. alembic 0.15 exits
+  `76` then, and the run ends `outcome_unknown`. look in the target first;
+  alembic's message on the run's page says for what. then turn *no adopt* off on
+  the flow for the next plan, which adopts what is there and creates what is not,
+  or delete everything the run created. only then plan again: a plan made with *no
+  adopt* creates again whatever the run had created before it stopped. alembic
+  0.14 exits `1` there, so with it such a run still ends `apply_failed` and can be
+  resumed.
 - a newer plan supersedes the flow's waiting plan and takes away a pending
   resume. editing the flow supersedes every run of it that is not applying
   yet, approved ones included. a flow has one run in progress at a time, and a
@@ -100,19 +110,19 @@ inventory and never goes to approval.
 ## input retention
 
 each run keeps a copy of the input its plan was made from, up to 20 MB. with
-`input_retention_days` set, the sweeper above drops that copy from runs that are
-over (no changes, drifted, failed, rejected, superseded, expired, applied or
-stale) and whose last change is older than that many days. the host's change log
-keeps no copy of its own: a run's change records leave the input out. records
-written by earlier versions keep theirs until the host deletes them: on netbox
-its daily housekeeping, after `CHANGELOG_RETENTION` days (with
-`CHANGELOG_RETAIN_CREATE_LAST_UPDATE` on, it keeps a run's create and latest
-update record), on nautobot the *Logs Cleanup* job, when an admin runs or
-schedules it. a failed apply keeps its input while it can still resume. the run
-keeps the input's SHA-256 and the name of the file the plan was made from, and
-its page says the input was dropped. nothing reads the input after the plan:
-approve, apply and resume work from the stored plan, and planning again reads
-the flow's source. unset, every input is kept.
+`input_retention_days` set, the sweeper above drops that copy from runs that
+are over (no changes, drifted, failed, rejected, superseded, expired, applied,
+stale or outcome unknown) and whose last change is older than that many days.
+the host's change log keeps no copy of its own: a run's change records leave
+the input out. records written by earlier versions keep theirs until the host
+deletes them: on netbox its daily housekeeping, after `CHANGELOG_RETENTION`
+days (with `CHANGELOG_RETAIN_CREATE_LAST_UPDATE` on, it keeps a run's create
+and latest update record), on nautobot the *Logs Cleanup* job, when an admin
+runs or schedules it. a failed apply keeps its input while it can still resume.
+the run keeps the input's SHA-256 and the name of the file the plan was made
+from, and its page says the input was dropped. nothing reads the input after
+the plan: approve, apply and resume work from the stored plan, and planning
+again reads the flow's source. unset, every input is kept.
 
 ## rest api
 
@@ -127,7 +137,8 @@ both hosts serve the same endpoints under `/api/plugins/alembic/`:
   approval. needs `approve` on runs. on nautobot, a run with a pending approval
   workflow is decided there instead.
 - `POST runs/<id>/resume/`: start an approved run whose target was busy, or
-  resume a failed apply. needs `approve` on runs.
+  resume a failed apply. needs `approve` on runs. an `outcome_unknown` run
+  answers `409`.
 - `GET runs/<id>/`: the run, after the check above. `input_dropped` says
   whether its input went after the retention period.
 - `GET runs/<id>/plan/`: the plan exactly as alembic wrote it.

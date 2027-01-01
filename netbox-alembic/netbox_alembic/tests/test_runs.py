@@ -298,6 +298,28 @@ class ApplyTests(RunTestCase):
         failed.refresh_from_db()
         self.assertEqual(failed.status, "superseded")
 
+    def test_an_apply_that_must_not_run_again_cannot_be_resumed(self):
+        run = self.apply(self.approve(self.plan()), FakeRunner(outcome_unknown=True))
+        self.assertEqual(run.status, "outcome_unknown")
+        self.assertTrue(run.error.startswith("alembic apply exited 76: "), run.error)
+        self.assertIn("look for them there", run.error)
+        self.assertIn("look for them there", run.output)
+        self.assertIsNotNone(run.finished_at)
+        self.enqueued.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            with self.assertRaises(hosting.ActionError) as refused:
+                actions.resume(run, self.approver)
+        self.assertIn("could create objects twice", refused.exception.messages[0])
+        self.assertEqual(self.enqueued, [])
+        # an apply job that is there all the same starts nothing.
+        runner = FakeRunner()
+        self.assertEqual(self.apply(run, runner).status, "outcome_unknown")
+        self.assertEqual(runner.calls, [])
+        # a newer plan leaves the run as it is.
+        self.assertEqual(self.plan().status, "awaiting_approval")
+        run.refresh_from_db()
+        self.assertEqual(run.status, "outcome_unknown")
+
     def applying_elsewhere(self):
         """a run of another flow, applying to the same target."""
         flow = Flow.objects.create(
@@ -614,6 +636,7 @@ class RunModelTests(TestCase):
                 "applied": "green",
                 "stale": "orange",
                 "apply_failed": "red",
+                "outcome_unknown": "red",
             },
         )
 

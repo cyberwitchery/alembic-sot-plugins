@@ -55,12 +55,18 @@ STALE_EXIT = 65
 # passed, and planning again lists them.
 UNPROVISIONED = "Error: plan needs schema provisioning"
 
+# what `apply` exits with when a create of a `--no-adopt` plan got no answer: its objects
+# may exist, and the same plan again could create them twice. from alembic 0.15 on; 0.14
+# exits 1 there.
+UNKNOWN_EXIT = 76
+
 # alembic's exit codes (docs/cli.md, "exit codes"), as a run's error reports them.
 EXIT_MEANINGS = {
     64: "usage error",
     65: "invalid input, or a plan the target changed since",
     69: "the backend could not be reached or refused the credentials",
     75: "apply stopped partway; its journal is kept, and applying again resumes it",
+    76: "a create got no answer, and applying the same plan again could create objects twice",
 }
 
 _VERSION = re.compile(r"^alembic (\d+)\.(\d+)\.(\d+)\b")
@@ -141,6 +147,9 @@ class ApplyOutcome:
     stale: bool = False
     # a stale plan was refused for the schema changes it does not list.
     unlisted_schema: bool = False
+    # a create got no answer, and the same plan again could create objects twice.
+    # `error` is set, as for any failure, but this one must not be resumed.
+    outcome_unknown: bool = False
 
 
 @dataclass(frozen=True)
@@ -257,7 +266,11 @@ class Runner:
         if not completed.ok:
             if any(line.startswith(UNPROVISIONED) for line in completed.stderr.splitlines()):
                 return ApplyOutcome(completed, stale=True, unlisted_schema=True)
-            return ApplyOutcome(completed, error=completed.describe())
+            return ApplyOutcome(
+                completed,
+                error=completed.describe(),
+                outcome_unknown=completed.exit_code == UNKNOWN_EXIT,
+            )
         try:
             return ApplyOutcome(completed, report=ApplyReport.from_bytes(out.read_bytes()))
         except (OSError, DocumentError) as e:
