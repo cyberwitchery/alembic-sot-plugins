@@ -10,8 +10,10 @@ differs is where things come from:
 - **approval workflows** decide runs. a run that awaits approval starts the
   workflow whose definition matches it; its stages and approver groups decide,
   and an approval queues the apply. the app refuses an approval only the
-  requester gave. a run no workflow definition matches is approved with the
-  app's own `approve` permission, as in netbox.
+  requester gave. nautobot's own page of a workflow shows neither what applying
+  does beyond the plan's ops nor whether its schema changes are known, so open
+  the run before deciding. a run no workflow definition matches is approved with
+  the app's own `approve` permission, as in netbox.
 - the jobs are hidden nautobot jobs on the `alembic` queue.
 
 ## jobs

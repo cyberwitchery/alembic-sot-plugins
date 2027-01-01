@@ -49,8 +49,10 @@ class Plan:
         return self.doc["ops"]
 
     @property
-    def schema_preview(self) -> dict[str, Any]:
-        return self.doc.get("schema_preview") or {}
+    def schema_preview(self) -> dict[str, Any] | None:
+        """what applying does to the target's schema. None when alembic recorded no
+        preview: nobody knows then, which is not the same as nothing."""
+        return self.doc.get("schema_preview")
 
     def summary(self) -> dict[str, int]:
         """op counts, from the ops themselves rather than the optional `summary`."""
@@ -65,7 +67,7 @@ class Plan:
     def lists_schema_changes(self) -> bool:
         """whether the preview lists any. a plan without a preview lists none, which
         does not say that the backend needs none."""
-        return any(self.schema_preview.values())
+        return any((self.schema_preview or {}).values())
 
     @property
     def is_empty(self) -> bool:

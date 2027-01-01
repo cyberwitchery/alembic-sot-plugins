@@ -3,6 +3,9 @@
 
 {% block panel_content %}
   <div class="card-body">
+    {% if consequences and object.status == "awaiting_approval" %}
+      <p><strong>{% trans "Applying does more than the changes below. See the consequences in the summary." %}</strong></p>
+    {% endif %}
     {% if can_decide %}
       <p>{% trans "Applying writes this plan to" %} <a href="{{ object.flow.target.get_absolute_url }}">{{ object.flow.target }}</a>.
         {% trans "Before it writes, the objects this plan creates or updates are checked against the target again. If applying would overwrite a change to one of them, nothing is written." %}</p>
@@ -55,7 +58,11 @@
     {% elif object.status == "drifted" %}
       <span class="text-muted">{% trans "A drift report is never applied. Plan to bring the target back to the inventory." %}</span>
     {% elif object.status == "no_changes" %}
-      <span class="text-muted">{% trans "The target already matches the inventory." %}</span>
+      {% if object.kind == "plan" and schema_changes is None %}
+        <span class="text-muted">{% trans "The objects already match the inventory. Whether the schema does is not known." %}</span>
+      {% else %}
+        <span class="text-muted">{% trans "The target already matches the inventory." %}</span>
+      {% endif %}
     {% else %}
       <span class="text-muted">{% trans "Nothing to decide." %}</span>
     {% endif %}

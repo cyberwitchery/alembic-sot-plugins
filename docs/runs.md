@@ -42,6 +42,19 @@ default), someone other than the requester decides a run.
   its approval: the version that applies decides how schema is provisioned. one
   case does not survive going back to 0.14, which cannot read a plan that lists
   `consequences`: the run ends `stale`, with nothing written. plan again.
+- applying can do more than a plan's ops, such as restarting a service. from alembic
+  0.15 on, an adapter can say so at plan time, and the run's page lists each effect
+  under *consequences*, with the objects that cause it. a drift run lists what
+  converging would do. in the rest api they are in the plan (`summary.consequences`)
+  or in the drift report (`consequences`).
+- when a plan has no schema preview, the run's page says that schema changes are not
+  known. if the preview failed or the adapter has none, the run's output says so. a
+  target that can only be read is never asked for one, which the output does not
+  mention, and alembic refuses every apply to it. in the other two cases, alembic
+  0.15 asks the adapter again before it applies such a plan, and refuses it unless
+  the adapter then says that nothing has to change. alembic 0.14 provisions what the
+  backend needs, though no approver saw it; through an adapter without a preview,
+  only in a flow that allows deletes.
 - apply writes exactly the plan that was approved: the job checks the stored
   plan against the hash recorded at approval.
 - before it writes, alembic checks the objects the plan creates or updates against

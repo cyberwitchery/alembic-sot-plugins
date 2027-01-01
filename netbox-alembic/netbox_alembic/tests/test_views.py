@@ -24,7 +24,11 @@ from netbox_alembic.models import Backend, Flow, Run
 
 SETTINGS = {"netbox_alembic": {**AlembicConfig.default_settings}}
 PLAN = json.dumps(
-    {"schema": {"types": {}}, "ops": [{"op": "create", "uid": "u", "type_name": "t"}]}
+    {
+        "schema": {"types": {}},
+        "ops": [{"op": "create", "uid": "u", "type_name": "t"}],
+        "schema_preview": {},
+    }
 )
 
 
@@ -102,6 +106,71 @@ class PageTests(ViewTestCase):
         for reason in (TARGET_CHANGED, SCHEMA_UNLISTED):
             Run.objects.filter(pk=run.pk).update(status=RunStatus.STALE.value, error=reason)
             self.assertContains(self.client_for(self.viewer).get(run.get_absolute_url()), reason)
+
+    def test_a_run_says_what_applying_does_beyond_its_ops(self):
+        run = self.waiting_run()
+        leaves = [{"uid": f"u{n}", "type_name": "t.x"} for n in range(52)]
+        ops = [
+            {"op": "create", **leaf, "desired": {"key": {"name": f"leaf-{leaf['uid']}."}}}
+            for leaf in leaves
+        ]
+        restart = {"message": "restarts <every>\nservice", "ops": leaves}
+        plan = json.dumps({"ops": ops, "summary": {"consequences": [restart]}})
+        Run.objects.filter(pk=run.pk).update(plan=plan)
+        said, hint = "restarts &lt;every&gt;<br>service", "See the consequences in the summary."
+        page = self.client_for(self.approver).get(run.get_absolute_url())
+        self.assertContains(page, said)
+        self.assertContains(page, hint)
+        # the first fifty are named there and in the changes, the others are counted.
+        self.assertContains(page, "leaf-u49.", count=2)
+        self.assertContains(page, "leaf-u50.", count=1)
+        self.assertContains(page, "and 2 more")
+        Run.objects.filter(pk=run.pk).update(status=RunStatus.APPLIED.value)
+        page = self.client_for(self.approver).get(run.get_absolute_url())
+        self.assertContains(page, said)
+        self.assertNotContains(page, hint)
+        # this one is never applied, so nothing follows from it.
+        Run.objects.filter(pk=run.pk).update(status=RunStatus.NO_CHANGES.value)
+        page = self.client_for(self.approver).get(run.get_absolute_url())
+        self.assertNotContains(page, said)
+
+    def test_a_run_says_what_its_plan_says_about_the_schema(self):
+        run = self.waiting_run()
+        # earlier versions kept this for a plan without a preview too.
+        self.assertEqual(run.summary["schema_preview"], {})
+        sites = {"created_object_types": ["dcim.site"], "created_fields": []}
+        texts = (
+            "No schema changes",
+            "Not known. Alembic recorded no schema preview; see the output.",
+            "<code>dcim.site</code>",
+        )
+        for preview, shown in (
+            ({"schema_preview": {}}, texts[0]),
+            ({}, texts[1]),
+            ({"schema_preview": sites}, texts[2]),
+        ):
+            Run.objects.filter(pk=run.pk).update(plan=json.dumps({"ops": [], **preview}))
+            page = self.client_for(self.approver).get(run.get_absolute_url())
+            for text in texts:
+                self.assertContains(page, text, count=int(text == shown))
+            self.assertNotContains(page, "created_fields")
+
+    def test_a_run_without_changes_says_what_matches(self):
+        run = self.waiting_run()
+        self.assertEqual(run.summary["schema_preview"], {})
+        match = "The target already matches the inventory."
+        unknown = "Whether the schema does is not known."
+        for kind, plan, shown, hidden in (
+            ("plan", '{"ops": [], "schema_preview": {}}', match, unknown),
+            ("plan", '{"ops": []}', unknown, match),
+            ("drift", "", match, unknown),
+        ):
+            Run.objects.filter(pk=run.pk).update(
+                kind=kind, status=RunStatus.NO_CHANGES.value, plan=plan
+            )
+            page = self.client_for(self.approver).get(run.get_absolute_url())
+            self.assertContains(page, shown)
+            self.assertNotContains(page, hidden)
 
     def test_decision_is_offered_only_to_an_approver(self):
         run = self.waiting_run()

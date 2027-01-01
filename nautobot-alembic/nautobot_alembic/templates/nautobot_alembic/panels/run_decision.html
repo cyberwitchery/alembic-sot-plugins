@@ -1,3 +1,6 @@
+{% if consequences and object.status == "awaiting_approval" %}
+  <p><strong>Applying does more than the changes below. See the consequences in the summary.</strong></p>
+{% endif %}
 {% if workflow %}
   <p>This run is decided through its approval workflow.</p>
   <a class="btn btn-primary" href="{{ workflow.get_absolute_url }}">Open the approval workflow</a>
@@ -53,7 +56,11 @@
 {% elif object.status == "applied" %}
   <span class="text-muted">Applied.</span>
 {% elif object.status == "no_changes" %}
-  <span class="text-muted">The target already matches the inventory.</span>
+  {% if object.kind == "plan" and schema_changes is None %}
+    <span class="text-muted">The objects already match the inventory. Whether the schema does is not known.</span>
+  {% else %}
+    <span class="text-muted">The target already matches the inventory.</span>
+  {% endif %}
 {% else %}
   <span class="text-muted">Nothing to decide.</span>
 {% endif %}

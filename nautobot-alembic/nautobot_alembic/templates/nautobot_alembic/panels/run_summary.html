@@ -13,10 +13,26 @@
       <tr>
         <th scope="row">Schema</th>
         <td>
-          {% for kind, names in object.summary.schema_preview.items %}
-            {% if names %}<div><span class="text-muted">{{ kind }}:</span> <code>{{ names|join:", " }}</code></div>{% endif %}
-          {% empty %}
-            <span class="text-muted">No schema changes</span>
+          {% if schema_changes is None %}
+            Not known. Alembic recorded no schema preview; see the output.
+          {% else %}
+            {% for kind, names in schema_changes.items %}
+              <div><span class="text-muted">{{ kind }}:</span> <code>{{ names|join:", " }}</code></div>
+            {% empty %}
+              <span class="text-muted">No schema changes</span>
+            {% endfor %}
+          {% endif %}
+        </td>
+      </tr>
+    {% endif %}
+    {% if consequences %}
+      <tr>
+        <th scope="row">Consequences</th>
+        <td>
+          {% for c in consequences %}
+            <div>{{ c.message|linebreaksbr }}</div>
+            {% for type_name, key in c.objects %}<div class="ms-16"><code>{{ type_name }}</code> <code>{{ key }}</code></div>{% endfor %}
+            {% if c.more %}<div class="ms-16 text-muted">and {{ c.more }} more</div>{% endif %}
           {% endfor %}
         </td>
       </tr>

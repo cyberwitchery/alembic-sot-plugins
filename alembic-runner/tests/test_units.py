@@ -36,7 +36,7 @@ from alembic_runner import (
     reconcile,
     token_env,
 )
-from alembic_runner.review import BUSY, deferred
+from alembic_runner.review import BUSY, MAX_NAMED, consequences, deferred, schema_changes
 
 
 def plan_bytes(ops, schema_preview=None):
@@ -200,6 +200,11 @@ class PlanTests(unittest.TestCase):
         plan = Plan.from_bytes(plan_bytes([], {"created_fields": ["dcim.device.x"]}))
         self.assertFalse(plan.is_empty)
 
+    def test_no_preview_is_not_an_empty_one(self):
+        self.assertIsNone(Plan.from_bytes(plan_bytes([CREATE])).schema_preview)
+        self.assertEqual(Plan.from_bytes(plan_bytes([CREATE], {})).schema_preview, {})
+        self.assertFalse(Plan.from_bytes(plan_bytes([CREATE])).lists_schema_changes)
+
     def test_sha256_is_of_the_bytes(self):
         raw = plan_bytes([CREATE])
         self.assertEqual(Plan.from_bytes(raw).sha256, hashlib.sha256(raw).hexdigest())
@@ -223,6 +228,94 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(report.applied_count, 1)
         with self.assertRaises(DocumentError):
             ApplyReport.from_bytes(b"{}")
+
+
+class ConsequenceTests(unittest.TestCase):
+    SITE = {"uid": "u1", "type_name": "dcim.site"}
+    LEAF = {"uid": "u2", "type_name": "dcim.device"}
+    OPS = [
+        {**SITE, "op": "create", "desired": {"key": {"slug": "fra1"}}},
+        {**LEAF, "op": "create", "desired": {"key": {"site": "u1", "name": "leaf1"}}},
+        {**LEAF, "op": "update", "desired": {"key": {"site": "u1", "name": "leaf1"}}},
+        {"op": "delete", "uid": "u2", "type_name": "dcim.old", "key": {"name": "leaf0"}},
+    ]
+
+    def of_plan(self, *said, ops=OPS):
+        return consequences(json.dumps({"ops": ops, "summary": {"consequences": said}}))
+
+    def test_a_plan_names_what_causes_each_by_key(self):
+        old = {"uid": "u2", "type_name": "dcim.old"}
+        restart = {"message": "restarts", "ops": [self.SITE, self.LEAF, self.LEAF, old]}
+        self.assertEqual(
+            self.of_plan(restart, {"message": "reloads the firewall"}),
+            [
+                {
+                    "message": "restarts",
+                    "objects": [
+                        ("dcim.site", '{"slug": "fra1"}'),
+                        ("dcim.device", '{"name": "leaf1", "site": "fra1"}'),
+                        ("dcim.old", '{"name": "leaf0"}'),
+                    ],
+                    "more": 0,
+                },
+                {"message": "reloads the firewall", "objects": [], "more": 0},
+            ],
+        )
+
+    def test_objects_whose_keys_read_the_same_are_told_apart(self):
+        # two racks of the same name, one in each of two rooms that share theirs.
+        keys = {"r1": {"name": "room"}, "r2": {"name": "room"}}
+        racks = {f"k{n}": {"name": "a", "room": f"r{n % 2 + 1}"} for n in range(MAX_NAMED + 2)}
+        ops = [
+            {"op": "create", "uid": uid, "type_name": "dcim.rack", "desired": {"key": key}}
+            for uid, key in {**keys, **racks}.items()
+        ]
+        shown = ("dcim.rack", '{"name": "a", "room": "room"}')
+        (row,) = self.of_plan({"message": "restarts", "ops": ops[2:4]}, ops=ops)
+        self.assertEqual(row["objects"], [shown, shown])
+        (row,) = self.of_plan({"message": "restarts", "ops": ops[2:]}, ops=ops)
+        self.assertEqual((len(row["objects"]), row["more"]), (MAX_NAMED, 2))
+        # a drift report has no uids, but its keys hold those of the rooms.
+        entries = [{"type_name": "dcim.rack", "key": racks[uid]} for uid in ("k0", "k1")]
+        report = {"consequences": [{"message": "restarts", "ops": entries}]}
+        (row,) = consequences("", report, {"r1": "room", "r2": "room"})
+        self.assertEqual(row["objects"], [shown, shown])
+
+    def test_a_drift_report_names_them_by_key_itself(self):
+        entry = {"type_name": "dcim.site", "key": {"slug": "fra1"}}
+        report = {"changed": [], "consequences": [{"message": "restarts", "ops": [entry]}]}
+        (row,) = consequences("", report)
+        self.assertEqual(row["objects"], [("dcim.site", '{"slug": "fra1"}')])
+
+    def test_a_long_list_is_cut_and_counted(self):
+        ops = [
+            {"op": "create", "uid": str(n), "type_name": "t", "desired": {"key": {"id": n}}}
+            for n in range(MAX_NAMED + 2)
+        ]
+        (row,) = self.of_plan({"message": "restarts", "ops": ops}, ops=ops)
+        self.assertEqual((len(row["objects"]), row["more"]), (MAX_NAMED, 2))
+
+    def test_a_plan_without_any_has_none(self):
+        # 0.14 writes no such key, and a plan may lack the summary.
+        for plan in ("", '{"ops": []}', '{"ops": [], "summary": {"create": 0}}'):
+            self.assertEqual(consequences(plan), [])
+
+
+class SchemaChangeTests(unittest.TestCase):
+    def test_a_plan_lists_its_schema_changes_by_kind(self):
+        sites = {"created_object_types": ["dcim.site"]}
+        for preview, listed in (
+            ({**sites, "created_fields": []}, sites),
+            ({"created_fields": []}, {}),
+            ({}, {}),
+        ):
+            with self.subTest(preview=preview):
+                self.assertEqual(schema_changes(plan_bytes([], preview).decode()), listed)
+
+    def test_without_a_preview_they_are_not_known(self):
+        for plan in ("", plan_bytes([CREATE]).decode(), '{"ops": [], "schema_preview": null}'):
+            with self.subTest(plan=plan):
+                self.assertIsNone(schema_changes(plan))
 
 
 class BackendTests(unittest.TestCase):

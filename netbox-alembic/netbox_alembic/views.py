@@ -210,10 +210,22 @@ class RunView(generic.ObjectView):
         right_panels=[
             TemplatedPanel(
                 "netbox_alembic/panels/run_decision.html",
-                keys=("can_decide", "decide_reason", "can_resume", "can_plan_again", "busy"),
+                keys=(
+                    "can_decide",
+                    "decide_reason",
+                    "can_resume",
+                    "can_plan_again",
+                    "busy",
+                    "schema_changes",
+                    "consequences",
+                ),
                 title=_("Decision"),
             ),
-            TemplatedPanel("netbox_alembic/panels/run_summary.html", title=_("Summary")),
+            TemplatedPanel(
+                "netbox_alembic/panels/run_summary.html",
+                keys=("schema_changes", "consequences"),
+                title=_("Summary"),
+            ),
         ],
         bottom_panels=[
             TemplatedPanel(
