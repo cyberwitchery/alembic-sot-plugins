@@ -118,7 +118,10 @@ queued before that record existed (0.3.0 and earlier) have none, so let runs in
 progress finish before upgrading.
 
 a drift run (`alembic plan --report`) records how the target differs from the
-inventory and never goes to approval.
+inventory and never goes to approval. its page lists the schema changes as a plan's
+does, or says that they are not known. alembic does not count them as drift: when
+only the schema differs, the run ends `no_changes`, and its page says that the
+objects match but the schema does not.
 
 ## input retention
 
