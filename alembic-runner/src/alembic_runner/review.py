@@ -160,14 +160,15 @@ def consequences(plan_text, report=None, known=None):
     for said in (report or plan.get("summary") or {}).get("consequences") or ():
         objects = {}
         for op in said.get("ops") or ():
-            type_name = op.get("type_name")
-            key = op.get("key") or keys.get((type_name, op.get("uid")))
+            type_name, uid = op.get("type_name"), op.get("uid")
+            key = op.get("key") or keys.get((type_name, uid))
             # a dict, since an object that is created and then updated is named once.
-            objects[type_name, _compact(_readable(key, names))] = None
+            # not by what is shown: the keys of two objects can read the same.
+            objects[type_name, uid or _compact(key)] = type_name, _compact(_readable(key, names))
         rows.append(
             {
                 "message": said.get("message"),
-                "objects": list(objects)[:MAX_NAMED],
+                "objects": list(objects.values())[:MAX_NAMED],
                 "more": max(0, len(objects) - MAX_NAMED),
             }
         )

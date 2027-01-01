@@ -262,6 +262,25 @@ class ConsequenceTests(unittest.TestCase):
             ],
         )
 
+    def test_objects_whose_keys_read_the_same_are_told_apart(self):
+        # two racks of the same name, one in each of two rooms that share theirs.
+        keys = {"r1": {"name": "room"}, "r2": {"name": "room"}}
+        racks = {f"k{n}": {"name": "a", "room": f"r{n % 2 + 1}"} for n in range(MAX_NAMED + 2)}
+        ops = [
+            {"op": "create", "uid": uid, "type_name": "dcim.rack", "desired": {"key": key}}
+            for uid, key in {**keys, **racks}.items()
+        ]
+        shown = ("dcim.rack", '{"name": "a", "room": "room"}')
+        (row,) = self.of_plan({"message": "restarts", "ops": ops[2:4]}, ops=ops)
+        self.assertEqual(row["objects"], [shown, shown])
+        (row,) = self.of_plan({"message": "restarts", "ops": ops[2:]}, ops=ops)
+        self.assertEqual((len(row["objects"]), row["more"]), (MAX_NAMED, 2))
+        # a drift report has no uids, but its keys hold those of the rooms.
+        entries = [{"type_name": "dcim.rack", "key": racks[uid]} for uid in ("k0", "k1")]
+        report = {"consequences": [{"message": "restarts", "ops": entries}]}
+        (row,) = consequences("", report, {"r1": "room", "r2": "room"})
+        self.assertEqual(row["objects"], [shown, shown])
+
     def test_a_drift_report_names_them_by_key_itself(self):
         entry = {"type_name": "dcim.site", "key": {"slug": "fra1"}}
         report = {"changed": [], "consequences": [{"message": "restarts", "ops": [entry]}]}
