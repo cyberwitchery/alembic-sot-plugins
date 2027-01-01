@@ -8,7 +8,8 @@
 - a stale run's page shows the run's error, which says whether the target changed or needs schema changes the plan does not list
 - the approval form names what is checked before an apply, the objects the plan creates or updates. it used to promise that nothing is written if the target changed at all
 - a run's page lists what applying does beyond the ops, such as restarting a service, when an adapter says so (`consequences` in a plan or drift report by alembic 0.15), and points to it above the approve button
-- a run whose plan has no schema preview, because it failed or the adapter has none, says that schema changes are not known. it used to say `No schema changes`, and `The target already matches the inventory.` if the plan had no ops either. in the api, `schema_preview` in the run's `summary` is then `null` instead of `{}`, and `alembic-runner`'s `Plan.schema_preview` is `None`
+- a run whose plan has no schema preview, because it failed, the adapter has none or the target can only be read, says that schema changes are not known, also if it was planned before this version. it used to say `No schema changes`, and `The target already matches the inventory.` if the plan had no ops either
+- **breaking** when a plan has no schema preview, `schema_preview` in the run's `summary` is `null` in the api, and `alembic-runner`'s `Plan.schema_preview` is `None`. both were `{}`, so code that goes through the kinds fails on such a plan; `{}` now only means that no schema changes. a run planned before this version keeps its `{}` in the api
 
 ## [0.4.0] - 2026-12-05
 
