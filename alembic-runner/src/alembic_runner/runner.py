@@ -15,7 +15,11 @@ from .plan import ApplyReport, DocumentError, DriftReport, Plan, sha256
 from .workspace import Workspace
 
 # pre-1.0, a minor release may break the cli, so the range stops at the next minor.
-SUPPORTED = ((0, 14, 0), (0, 15, 0))
+SUPPORTED = ((0, 14, 0), (0, 16, 0))
+
+# from this version on, `apply` provisions schema only with `--provision`. before it,
+# apply always provisioned, and it does not know the flag.
+PROVISION_FLAG = (0, 15, 0)
 
 # what a run inherits from the worker. everything else is built per run, so the
 # host's own secrets (django SECRET_KEY, database passwords) never reach alembic.
@@ -41,8 +45,20 @@ DRIFT_EXIT = 2
 
 # what `apply` exits with when the target changed since the plan was made. 65 also
 # means a file that does not parse, but apply only reads a plan alembic wrote and
-# whose hash was checked, and a backend config `plan` already read.
+# whose hash was checked, and a backend config `plan` already read. a plan by 0.15
+# that lists consequences does not parse on 0.14; planning again mends that as well.
 STALE_EXIT = 65
+
+# the first words of alembic 0.15's refusal to apply a plan without `--provision` to a
+# target that needs schema changes. it exits 1, as most failures do, so only the words
+# tell it apart. the run is stale: its plan lists no changes, or the flag would have been
+# passed, and planning again lists them.
+UNPROVISIONED = "Error: plan needs schema provisioning"
+
+# what `apply` exits with when a create of a `--no-adopt` plan got no answer: its objects
+# may exist, and the same plan again could create them twice. from alembic 0.15 on; 0.14
+# exits 1 there.
+UNKNOWN_EXIT = 76
 
 # alembic's exit codes (docs/cli.md, "exit codes"), as a run's error reports them.
 EXIT_MEANINGS = {
@@ -50,6 +66,7 @@ EXIT_MEANINGS = {
     65: "invalid input, or a plan the target changed since",
     69: "the backend could not be reached or refused the credentials",
     75: "apply stopped partway; its journal is kept, and applying again resumes it",
+    76: "a create got no answer, and applying the same plan again could create objects twice",
 }
 
 _VERSION = re.compile(r"^alembic (\d+)\.(\d+)\.(\d+)\b")
@@ -125,8 +142,14 @@ class ApplyOutcome:
     completed: Completed
     report: ApplyReport | None = None
     error: str | None = None
-    # alembic refused the plan: the target changed since it was made.
+    # alembic refused the plan and wrote nothing. planning again is the way out: the
+    # target changed since the plan was made, or needs schema changes it does not list.
     stale: bool = False
+    # a stale plan was refused for the schema changes it does not list.
+    unlisted_schema: bool = False
+    # a create got no answer, and the same plan again could create objects twice.
+    # `error` is set, as for any failure, but this one must not be resumed.
+    outcome_unknown: bool = False
 
 
 @dataclass(frozen=True)
@@ -230,11 +253,24 @@ class Runner:
         args = ["apply", "-p", str(path), "-o", str(out), *config]
         if flow.allow_delete:
             args.append("--allow-delete")
+        # without the flag, alembic refuses a plan whose target needs schema changes; with
+        # it, apply provisions all of them. so a plan that lists any also lets through what
+        # changed in the target's schema since, which no approver saw, as 0.14 always does.
+        # the version is asked here because the binary can be swapped while a run waits for
+        # its approval.
+        if plan.lists_schema_changes and self.version() >= PROVISION_FLAG:
+            args.append("--provision")
         completed = self._run(flow, args)
         if completed.exit_code == STALE_EXIT:
             return ApplyOutcome(completed, stale=True)
         if not completed.ok:
-            return ApplyOutcome(completed, error=completed.describe())
+            if any(line.startswith(UNPROVISIONED) for line in completed.stderr.splitlines()):
+                return ApplyOutcome(completed, stale=True, unlisted_schema=True)
+            return ApplyOutcome(
+                completed,
+                error=completed.describe(),
+                outcome_unknown=completed.exit_code == UNKNOWN_EXIT,
+            )
         try:
             return ApplyOutcome(completed, report=ApplyReport.from_bytes(out.read_bytes()))
         except (OSError, DocumentError) as e:

@@ -49,7 +49,17 @@ def plan_bytes(ops, schema_preview=None):
 CREATE = {"op": "create", "uid": "u1", "type_name": "dcim.site", "desired": {}}
 DELETE = {"op": "delete", "uid": "u2", "type_name": "dcim.site", "key": {}, "backend_id": 4}
 
-FINAL = ("no_changes", "drifted", "failed", "rejected", "superseded", "expired", "applied", "stale")
+FINAL = (
+    "no_changes",
+    "drifted",
+    "failed",
+    "rejected",
+    "superseded",
+    "expired",
+    "applied",
+    "stale",
+    "outcome_unknown",
+)
 
 
 class StatusTests(unittest.TestCase):
@@ -101,6 +111,11 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(
             check_transition(RunStatus.APPLY_FAILED, RunStatus.APPLYING), RunStatus.APPLYING
         )
+
+    def test_an_apply_that_must_not_run_again_ends_the_run(self):
+        unknown = RunStatus.OUTCOME_UNKNOWN
+        self.assertEqual(check_transition(RunStatus.APPLYING, unknown), unknown)
+        self.assertNotIn(unknown, STARTABLE)
 
     def test_failure_status_follows_the_phase(self):
         self.assertEqual(failure_status(RunStatus.PLANNING), RunStatus.FAILED)

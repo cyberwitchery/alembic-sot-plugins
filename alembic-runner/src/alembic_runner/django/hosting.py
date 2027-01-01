@@ -149,6 +149,11 @@ def check_resumable(run, user, job: JobState | str) -> None:
     one whose last job (`job`) is still queued or running."""
     if not user.has_perm(_approve_perm(run), run):
         raise PermissionDenied("You may not resume this run.")
+    if run.status == RunStatus.OUTCOME_UNKNOWN.value:
+        raise ActionError(
+            "This run cannot be resumed: a create got no answer, and applying the same plan "
+            "again could create objects twice."
+        )
     if run.status not in STARTABLE:
         raise ActionError("Only an approved run or a failed apply can be started.")
     if JobState(job) in (JobState.QUEUED, JobState.RUNNING):

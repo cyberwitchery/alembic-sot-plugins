@@ -5,11 +5,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
 from alembic_runner import CONFIG_KEYS, TOKEN_ENV, Backend, Flow, Plan, Runner, RunnerError
-from alembic_runner.runner import PASSTHROUGH_ENV
+from alembic_runner.runner import PASSTHROUGH_ENV, PROVISION_FLAG
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -28,6 +29,8 @@ objects:
     key: { slug: fra1 }
     attrs: { name: FRA1, slug: fra1 }
 """
+
+SCHEMA_CHANGES = {"created_object_types": ["dcim.site"]}
 
 
 class FakeBinaryTests(unittest.TestCase):
@@ -51,8 +54,21 @@ class FakeBinaryTests(unittest.TestCase):
     def behave(self, mode):
         self.fake.with_suffix(".mode").write_text(mode)
 
+    def fail_with(self, stderr):
+        self.behave("fail")
+        self.fake.with_suffix(".stderr").write_text(stderr)
+
+    def be_version(self, text):
+        self.fake.with_suffix(".version").write_text(text)
+
     def record(self):
         return json.loads(self.fake.with_suffix(".record").read_text())
+
+    def apply_argv(self, version, **doc):
+        self.be_version(f"alembic {version}")
+        plan = Plan.from_bytes(json.dumps({"ops": [], **doc}).encode())
+        self.runner.apply(self.flow, "9", plan, plan.sha256)
+        return self.record()["argv"]
 
     def test_environment_is_built_not_inherited(self):
         with mock.patch.dict(os.environ, {"SECRET_KEY": "django", "DB_PASSWORD": "pw"}):
@@ -132,10 +148,84 @@ class FakeBinaryTests(unittest.TestCase):
         self.assertIsNone(outcome.error)
         self.assertIsNone(outcome.report)
 
+    def test_apply_exit_76_must_not_be_resumed(self):
+        plan = Plan.from_bytes(b'{"ops": []}')
+        self.behave("exit 76")
+        outcome = self.runner.apply(self.flow, "9", plan, plan.sha256)
+        self.assertTrue(outcome.outcome_unknown)
+        self.assertFalse(outcome.stale)
+        self.assertTrue(outcome.error.startswith("alembic apply exited 76: "))
+        self.assertIn("could create objects twice", outcome.error)
+        for code in (1, 69, 75):
+            self.behave(f"exit {code}")
+            outcome = self.runner.apply(self.flow, "9", plan, plan.sha256)
+            self.assertTrue(outcome.error.startswith(f"alembic apply exited {code}"))
+            self.assertFalse(outcome.outcome_unknown, code)
+
+    def test_apply_refused_for_schema_the_plan_does_not_list_is_stale(self):
+        self.fail_with(
+            "state: ./.alembic/state/netbox.json for netbox, 1 bindings\n"
+            "Error: plan needs schema provisioning; re-run with --provision:\n"
+            "- would create dcim.site"
+        )
+        plan = Plan.from_bytes(b'{"ops": []}')
+        outcome = self.runner.apply(self.flow, "9", plan, plan.sha256)
+        self.assertTrue(outcome.stale)
+        self.assertTrue(outcome.unlisted_schema)
+        self.assertIsNone(outcome.error)
+
+    def test_any_other_refused_apply_is_an_error(self):
+        # planning again helps with none of these. the last one names the refusal
+        # above, but as the cause of an apply that stopped partway.
+        for stderr in (
+            "Error: this backend cannot preview schema, so apply cannot tell whether the plan "
+            "needs provisioning; re-run with --provision --allow-delete to provision unpreviewed",
+            "Error: provisioning would delete schema; re-run with --allow-delete:\n- type a",
+            "Error: apply stopped\n\nCaused by:\n    plan needs schema provisioning",
+        ):
+            self.fail_with(stderr)
+            plan = Plan.from_bytes(b'{"ops": []}')
+            outcome = self.runner.apply(self.flow, "9", plan, plan.sha256)
+            self.assertFalse(outcome.stale, stderr)
+            self.assertEqual(outcome.error, "alembic apply exited 1", stderr)
+
+    def test_apply_provisions_the_schema_changes_a_plan_lists(self):
+        for kind in ("created_fields", "updated_object_fields", "deleted_object_types"):
+            argv = self.apply_argv("0.15.0", schema_preview={"created_tags": [], kind: ["x"]})
+            self.assertIn("--provision", argv, kind)
+
+    def test_apply_provisions_whether_or_not_the_flow_deletes(self):
+        for allow_delete in (False, True):
+            self.flow = replace(self.flow, allow_delete=allow_delete)
+            argv = self.apply_argv("0.15.0", schema_preview=SCHEMA_CHANGES)
+            self.assertIn("--provision", argv, f"allow_delete={allow_delete}")
+            self.assertEqual("--allow-delete" in argv, allow_delete)
+
+    def test_apply_passes_no_provision_to_014(self):
+        argv = self.apply_argv("0.14.0", schema_preview=SCHEMA_CHANGES)
+        self.assertNotIn("--provision", argv)
+
+    def test_apply_does_not_provision_for_an_empty_preview(self):
+        for preview in ({}, {"created_fields": [], "created_tags": []}):
+            self.assertNotIn("--provision", self.apply_argv("0.15.0", schema_preview=preview))
+
+    def test_apply_does_not_provision_without_a_preview(self):
+        self.assertNotIn("--provision", self.apply_argv("0.15.0"))
+
+    def test_the_binary_that_applies_decides_on_the_provision_flag(self):
+        # a run can wait for its approval while the worker's binary is swapped.
+        for planned, applied in (("0.14.0", "0.15.0"), ("0.15.0", "0.14.0")):
+            self.be_version(f"alembic {planned}")
+            self.runner.version()
+            argv = self.apply_argv(applied, schema_preview=SCHEMA_CHANGES)
+            self.assertEqual("--provision" in argv, applied == "0.15.0", f"{planned}, {applied}")
+
     def test_version_range(self):
-        self.assertEqual(self.runner.check_version(), "0.14.0")
-        for text in ("alembic 0.13.0", "alembic 0.15.0", "something else"):
-            self.fake.with_suffix(".version").write_text(text)
+        for version in ("0.14.0", "0.15.0"):
+            self.be_version(f"alembic {version}")
+            self.assertEqual(self.runner.check_version(), version)
+        for text in ("alembic 0.13.0", "alembic 0.16.0", "something else"):
+            self.be_version(text)
             with self.assertRaises(RunnerError, msg=text):
                 self.runner.check_version()
 
@@ -208,6 +298,9 @@ class RealBinaryTests(unittest.TestCase):
         store["objects"]["1"]["attrs"]["name"] = name
         self.store.write_text(json.dumps(store))
 
+    def set_store(self, **fields):
+        self.store.write_text(json.dumps({**json.loads(self.store.read_text()), **fields}))
+
     def test_plan_apply_converges(self):
         outcome = self.runner.plan(self.flow, "1", self.inventory)
         self.assertIsNone(outcome.error, outcome.completed.stderr)
@@ -223,6 +316,16 @@ class RealBinaryTests(unittest.TestCase):
         self.assertIsNone(drift.error, drift.completed.stderr)
         self.assertFalse(drift.report.has_drift)
 
+    def test_schema_work_is_previewed_then_provisioned(self):
+        plan, approved = self._plan("1")
+        self.assertEqual(plan.schema_preview, SCHEMA_CHANGES)
+        self.assertFalse(self.store.exists())
+
+        applied = self.runner.apply(self.flow, "1", plan, approved)
+        self.assertIsNone(applied.error, applied.completed.stderr)
+        self.assertEqual(applied.report.doc["provision"], SCHEMA_CHANGES)
+        self.assertEqual(json.loads(self.store.read_text())["types"], ["dcim.site"])
+
     def test_target_change_after_plan_is_stale(self):
         self.runner.apply(self.flow, "1", *self._plan("1"))
         self.edit_store("edited")
@@ -235,6 +338,32 @@ class RealBinaryTests(unittest.TestCase):
         self.assertIsNone(applied.error)
         store = json.loads(self.store.read_text())
         self.assertEqual(store["objects"]["1"]["attrs"]["name"], "edited again")
+
+    def test_schema_the_plan_does_not_list_is_stale(self):
+        # the words of a real refusal: this fails when alembic changes them.
+        if self.runner.version() < PROVISION_FLAG:
+            self.skipTest("before 0.15, apply provisions what the plan does not list")
+        self.runner.apply(self.flow, "1", *self._plan("1"))
+        self.edit_store("edited")
+        plan, approved = self._plan("2")
+        self.assertFalse(plan.lists_schema_changes)
+
+        self.set_store(types=[])
+        before = self.store.read_text()
+        applied = self.runner.apply(self.flow, "2", plan, approved)
+        self.assertTrue(applied.stale, applied.completed.stderr)
+        self.assertTrue(applied.unlisted_schema)
+        self.assertIsNone(applied.error)
+        self.assertEqual(self.store.read_text(), before)
+
+    def test_a_target_that_cannot_preview_its_schema_is_an_error(self):
+        self.runner.apply(self.flow, "1", *self._plan("1"))
+        self.edit_store("edited")
+        self.set_store(no_preview=True)
+        applied = self.runner.apply(self.flow, "2", *self._plan("2"))
+        self.assertIn("this backend cannot preview schema", applied.completed.stderr)
+        self.assertFalse(applied.stale)
+        self.assertEqual(applied.error, "alembic apply exited 1")
 
     def test_drift_is_reported(self):
         self.runner.apply(self.flow, "1", *self._plan("1"))

@@ -28,7 +28,7 @@ behaviour = sibling(".mode", "ok")
 if behaviour == "sleep":
     time.sleep(30)
 if behaviour == "fail":
-    print("Error: backend unreachable", file=sys.stderr)
+    print(sibling(".stderr", "Error: backend unreachable"), file=sys.stderr)
     sys.exit(1)
 if behaviour.startswith("exit "):
     print("Error: as told", file=sys.stderr)

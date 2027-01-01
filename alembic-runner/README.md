@@ -10,7 +10,7 @@ reach alembic, and credentials go through environment variables, never a file.
 it is installed as a dependency of
 [netbox-alembic](https://pypi.org/project/netbox-alembic/) and
 [nautobot-alembic](https://pypi.org/project/nautobot-alembic/). it needs python
-3.10+ and an `alembic` binary in `SUPPORTED` (`>= 0.14, < 0.15`). everything
+3.10+ and an `alembic` binary in `SUPPORTED` (`>= 0.14, < 0.16`). everything
 but the django layer, `alembic_runner.django`, is stdlib-only; the `django`
 extra installs what that layer needs.
 
@@ -21,8 +21,11 @@ the package root re-exports `runner`, `backend`, `plan`, `status` and
 
 - `runner`: `Runner` runs one cli command in a flow's directory (`plan`,
   `import_`, `map`, `apply`, `drift`) and returns an outcome with what alembic
-  printed. `check_version` refuses an alembic outside `SUPPORTED`. `Flow` is
-  what a run needs from the host.
+  printed. `check_version` refuses an alembic outside `SUPPORTED`. `apply`
+  passes `--provision` to alembic 0.15 and later when the plan lists schema
+  changes, and never to 0.14, which provisions without it. an apply that
+  provisions does so for all the schema the target needs by then, not only for
+  what the plan lists. `Flow` is what a run needs from the host.
 - `backend`: `Backend` and `StateStore`, as the config file and environment
   alembic gets. `BUILTIN_KINDS` names alembic's built-in backends, `CONFIG_KEYS`
   is what a stored backend may set, `token_env` hands a token to a built-in

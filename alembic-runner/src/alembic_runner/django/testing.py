@@ -22,6 +22,20 @@ PLAN = json.dumps({"schema": {"types": {}}, "ops": [CREATE]})
 EMPTY_PLAN = json.dumps({"schema": {"types": {}}, "ops": []})
 IMPORTED = '{"schema": {"types": {}}, "objects": [], "from": "import"}'
 MAPPED = '{"schema": {"types": {}}, "objects": [], "from": "map"}'
+# what alembic 0.15 prints when a create of a `--no-adopt` plan got no answer (exit 76).
+UNANSWERED = """\
+Error: apply stopped after 1 of 2 create/update operations, and running the same plan again \
+could create objects twice; the journal at ./.alembic/netbox-515220bf_journal_1.yaml records \
+what was applied
+
+Caused by:
+    0: netbox did not say whether it created 1 ipam.vlan object(s), so they may exist; wait \
+until it is through with the request, then look for them there: the plan was made with \
+--no-adopt, so the same apply would create them again. if they exist, plan again without \
+--no-adopt, and if not, run the same apply again
+    1: objects are there under these keys now, such as backend id 1
+    2: NetBox API error (status 504): no
+"""
 
 
 def completed(argv=("alembic", "plan"), code=0, stdout="", stderr=""):
@@ -31,8 +45,9 @@ def completed(argv=("alembic", "plan"), code=0, stdout="", stderr=""):
 class FakeRunner:
     """stands in for alembic_runner.Runner; tests set what each command returns."""
 
-    def __init__(self, plan=PLAN, stale=False, apply_ok=True):
+    def __init__(self, plan=PLAN, stale=False, apply_ok=True, outcome_unknown=False):
         self.plan_text, self.stale, self.apply_ok = plan, stale, apply_ok
+        self.outcome_unknown = outcome_unknown
         self.calls = []
         self.planned_from = None
         self.root = Path(tempfile.mkdtemp())
@@ -69,6 +84,9 @@ class FakeRunner:
         if self.stale:
             c = completed(("alembic", "apply"), code=65, stderr="Error: the plan is stale")
             return ApplyOutcome(c, stale=True)
+        if self.outcome_unknown:
+            c = completed(("alembic", "apply"), code=76, stderr=UNANSWERED)
+            return ApplyOutcome(c, error=c.describe(), outcome_unknown=True)
         if not self.apply_ok:
             c = completed(("alembic", "apply"), code=1, stderr="Error: boom")
             return ApplyOutcome(c, error="alembic apply exited 1")

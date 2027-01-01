@@ -1,5 +1,13 @@
 # changelog
 
+## Unreleased
+
+- runs work with alembic 0.15 as well as 0.14: `alembic-runner` takes `>= 0.14, < 0.16`. on 0.15, an apply provisions schema only when the approved plan lists schema changes; if the plan lists none and the backend needs some by then, alembic refuses it before anything is written, the run ends `stale`, and planning again shows them. if it lists any, apply provisions all the schema the backend needs by then, listed or not. on 0.14, apply does that for every plan, as before
+- on alembic 0.15, every apply through an adapter whose `preview_schema` answers `None` is refused; on 0.14, one goes through in a flow that allows deletes
+- an apply that alembic 0.15 stops with exit `76` ends its run as `outcome_unknown`, a new status, and cannot be resumed: in a flow with *no adopt*, a create got no answer, and the same plan again could create its objects twice. the run's page says what to do before planning again. alembic 0.14 exits `1` there, so with it nothing changes
+- a stale run's page shows the run's error, which says whether the target changed or needs schema changes the plan does not list
+- the approval form names what is checked before an apply, the objects the plan creates or updates. it used to promise that nothing is written if the target changed at all
+
 ## [0.4.0] - 2026-12-05
 
 - netbox refuses a plugin backend whose credential has a token when it is saved; it used to fail every run of the backend. netbox's run api adds `input_entry`, and its plan endpoint refuses with nautobot's texts (`You may not start runs.`, `Unknown run kind.`). nautobot's flow search matches the description and its run list shows the kind as a badge, as netbox's do (#9)

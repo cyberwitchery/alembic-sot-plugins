@@ -62,9 +62,15 @@ class Plan:
         return counts
 
     @property
+    def lists_schema_changes(self) -> bool:
+        """whether the preview lists any. a plan without a preview lists none, which
+        does not say that the backend needs none."""
+        return any(self.schema_preview.values())
+
+    @property
     def is_empty(self) -> bool:
         """no ops and no pending schema work: applying it would write nothing."""
-        return not self.ops and not any(self.schema_preview.values())
+        return not self.ops and not self.lists_schema_changes
 
 
 @dataclass(frozen=True)

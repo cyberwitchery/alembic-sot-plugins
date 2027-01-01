@@ -6,6 +6,8 @@ from pathlib import Path
 from unittest import mock
 
 from alembic_runner import Plan, RunStatus
+from alembic_runner.django.testing import UNANSWERED
+from alembic_runner.pipeline import SCHEMA_UNLISTED, TARGET_CHANGED
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
@@ -115,6 +117,12 @@ class PageTests(ViewTestCase):
         self.assertContains(page, '<option value="nautobot">Nautobot</option>', html=True)
         self.assertNotContains(page, 'value="external"')
 
+    def test_a_stale_run_says_why_it_was_refused(self):
+        run = self.waiting_run()
+        for reason in (TARGET_CHANGED, SCHEMA_UNLISTED):
+            Run.objects.filter(pk=run.pk).update(status=RunStatus.STALE.value, error=reason)
+            self.assertContains(self.client_for(self.viewer).get(run.get_absolute_url()), reason)
+
     def test_decision_is_offered_only_to_an_approver(self):
         run = self.waiting_run()
         page = self.client_for(self.approver).get(run.get_absolute_url()).content.decode()
@@ -133,6 +141,36 @@ class PageTests(ViewTestCase):
         page = self.client_for(self.viewer).get(run.get_absolute_url()).content.decode()
         self.assertNotIn("Start apply", page)
         self.assertNotIn("This page reloads", page)
+
+    def test_a_run_that_must_not_be_resumed_says_what_to_do_instead(self):
+        run = self.waiting_run()
+        Run.objects.filter(pk=run.pk).update(
+            status="outcome_unknown", error=UNANSWERED, output="$ alembic apply"
+        )
+        # the requester may resume a run and start one, so it is the run that offers neither.
+        client = self.client_for(self.requester)
+        for _ in range(2):
+            page = client.get(run.get_absolute_url()).content.decode()
+            steps = (
+                "This run cannot be resumed",
+                "Look in the target first",
+                self.target.get_absolute_url(),
+                "Then turn <em>no adopt</em> off for the next plan",
+                self.flow.get_absolute_url(),
+                "Or delete everything this run created",
+                "Only then plan the flow again",
+                "look for them there",
+            )
+            # alembic's message repeats below them, so each is looked for after the last.
+            at = 0
+            for step in steps:
+                self.assertIn(step, page[at:])
+                at += page[at:].index(step)
+            self.assertNotIn("Resume apply", page)
+            self.assertNotIn(reverse("plugins:nautobot_alembic:run_resume", args=[run.pk]), page)
+            self.assertNotIn("Plan again", page)
+            self.assertNotIn("This page reloads", page)
+            self.assertIn("<details open>", page)
 
     def test_plan_download_is_the_stored_bytes(self):
         run = self.waiting_run()
@@ -218,6 +256,18 @@ class UiActionTests(ViewTestCase):
             [(messages.ERROR, "Someone other than the requester approves this run.")],
         )
 
+    def test_a_resume_that_could_create_objects_twice_is_refused_on_the_run(self):
+        run = self.waiting_run()
+        Run.objects.filter(pk=run.pk).update(status="outcome_unknown")
+        url = reverse("plugins:nautobot_alembic:run_resume", args=[run.pk])
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client_for(self.approver).post(url)
+        self.assertRedirects(response, run.get_absolute_url(), fetch_redirect_response=False)
+        [(level, message)] = self.flashed(response)
+        self.assertEqual(level, messages.ERROR)
+        self.assertIn("could create objects twice", message)
+        self.assertEqual(self.enqueued, [])
+
     def test_an_approval_goes_to_the_run(self):
         run = self.waiting_run()
         url = reverse("plugins:nautobot_alembic:run_approve", args=[run.pk])
@@ -287,6 +337,17 @@ class ApiTests(ViewTestCase):
             response = self.api_for(self.approver).post(url)
         self.assertEqual(response.status_code, 202)
         self.assertEqual(self.enqueued, ["ApplyRun"])
+
+    def test_a_resume_that_could_create_objects_twice_is_a_conflict(self):
+        run = self.waiting_run()
+        Run.objects.filter(pk=run.pk).update(status="outcome_unknown")
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.api_for(self.approver).post(
+                f"/api/plugins/alembic/runs/{run.pk}/resume/"
+            )
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("could create objects twice", response.json()["detail"])
+        self.assertEqual(self.enqueued, [])
 
     def test_flow_search_matches_the_description(self):
         Flow.objects.filter(pk=self.flow.pk).update(description="lab fabric")
