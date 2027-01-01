@@ -137,10 +137,11 @@ def group_ops(plan_text, known=None):
     ]
 
 
-def schema_changes(plan_text):
-    """what applying does to the target's schema: names by kind of change, without the
-    kinds that have none. None when the plan has no preview: nobody knows then."""
-    preview = json.loads(plan_text).get("schema_preview") if plan_text else None
+def schema_changes(plan_text, report=None):
+    """what applying does to the target's schema, as a plan or a drift report lists it:
+    names by kind of change, without the kinds that have none. None when it has no
+    preview: nobody knows then."""
+    preview = (report or json.loads(plan_text or "{}")).get("schema_preview")
     return None if preview is None else {kind: names for kind, names in preview.items() if names}
 
 

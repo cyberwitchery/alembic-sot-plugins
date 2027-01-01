@@ -40,8 +40,8 @@ def run_context(run, user, refusal: str | None, decided_elsewhere: bool = False)
         "show_output": run.status in SHOWS_OUTPUT,
         "op_groups": group_ops(run.plan, names),
         "drift_rows": drift_rows(run.drift_report, names),
-        # from the plan: `summary` holds `{}` for an older run without a preview as well.
-        "schema_changes": schema_changes(run.plan),
+        # not from `summary`: it holds `{}` for an older run without a preview as well.
+        "schema_changes": schema_changes(run.plan, run.drift_report),
         "consequences": consequences(run.plan, run.drift_report, names) if applies else [],
         "can_decide": decidable and refusal is None,
         "decide_reason": refusal if decidable else None,
