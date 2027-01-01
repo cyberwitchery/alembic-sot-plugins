@@ -141,7 +141,7 @@ class PageTests(ViewTestCase):
         sites = {"created_object_types": ["dcim.site"], "created_fields": []}
         texts = (
             "No schema changes",
-            "Not known. Alembic could not preview it, the output says why.",
+            "Not known. Alembic recorded no schema preview; see the output.",
             "<code>dcim.site</code>",
         )
         for preview, shown in (

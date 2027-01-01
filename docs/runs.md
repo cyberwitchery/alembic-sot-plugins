@@ -47,12 +47,14 @@ default), someone other than the requester decides a run.
   under *consequences*, with the objects that cause it. a drift run lists what
   converging would do. in the rest api they are in the plan (`summary.consequences`)
   or in the drift report (`consequences`).
-- when a plan has no schema preview, because it failed or the adapter has none, the
-  run's page says that schema changes are not known, and the run's output says why.
-  alembic 0.15 asks the adapter again before it applies such a plan, and refuses it
-  unless the adapter then says that nothing has to change. alembic 0.14 provisions
-  what the backend needs, though no approver saw it; through an adapter without a
-  preview, only in a flow that allows deletes.
+- when a plan has no schema preview, the run's page says that schema changes are not
+  known. if the preview failed or the adapter has none, the run's output says so. a
+  target that can only be read is never asked for one, which the output does not
+  mention, and alembic refuses every apply to it. in the other two cases, alembic
+  0.15 asks the adapter again before it applies such a plan, and refuses it unless
+  the adapter then says that nothing has to change. alembic 0.14 provisions what the
+  backend needs, though no approver saw it; through an adapter without a preview,
+  only in a flow that allows deletes.
 - apply writes exactly the plan that was approved: the job checks the stored
   plan against the hash recorded at approval.
 - before it writes, alembic checks the objects the plan creates or updates against

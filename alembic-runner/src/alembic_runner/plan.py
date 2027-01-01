@@ -50,8 +50,8 @@ class Plan:
 
     @property
     def schema_preview(self) -> dict[str, Any] | None:
-        """what applying does to the target's schema. None when alembic could not
-        preview it: nobody knows then, which is not the same as nothing."""
+        """what applying does to the target's schema. None when alembic recorded no
+        preview: nobody knows then, which is not the same as nothing."""
         return self.doc.get("schema_preview")
 
     def summary(self) -> dict[str, int]:
